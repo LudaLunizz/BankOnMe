@@ -20,11 +20,18 @@ Only the latest release (or the latest `main`, while there is no release) gets s
 
 ## What is in scope
 
-TODO(secure-tree): the parts of BankOnMe that touch files, the network, credentials or other programs.
+- The Android app (`src/`, `assets/`). It reads only the CSV files you pick in Android's file picker, and keeps accounts, lines and balances in the WebView storage inside its own app folder.
+- The app has no permissions at all (no internet) and no Android backup. Anything that lets it send data off the phone, or read files you did not pick, is in scope.
+- CSV files are untrusted input, so their text is escaped before it is shown. A crafted CSV that runs script in the app, or that destroys data already stored, is in scope.
+- The lock. The app locks when it leaves the screen, and on Android 13+ the recent-apps view gets no screenshot. A way to see balances without entering the code is in scope.
+- `build.sh` and the scripts in `test/`, if they could run code from outside the repository.
 
 ## What is not a vulnerability by itself
 
-TODO(secure-tree): known limits that are how it works.
+- The code 1111 is public and the same for everyone, by design. It is a decoy that hides the balance from a passing look or a camera. It does not stop someone who holds your unlocked phone and knows the code.
+- The stored data is protected only by Android's own app sandbox and storage encryption. Someone with root, or with a debuggable build of the app, can read it.
+- On Android 12 and older, the recent-apps preview may still show the screen from just before the lock.
+- A wrong balance, for example from a bank layout that was read wrongly or a missing export, is a bug, not a security problem. Please open a normal issue, without your real bank data.
 
 ## Disclosure
 
