@@ -2,6 +2,9 @@ name: Bug report
 description: Something does not work as expected
 labels: [bug]
 body:
+  - type: markdown
+    attributes:
+      value: "**Never paste a real bank export, account number or balance here: this page is public.** For a file that is read wrongly, give the bank, the header line and one or two lines with made-up values."
   - type: input
     id: system
     attributes:
