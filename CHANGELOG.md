@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 (2026-12-19)
 
 - Settings page (Instellingen) with a changeable 4-digit code: current code first, then the new code twice. 1111 stays the default (#2).
 
