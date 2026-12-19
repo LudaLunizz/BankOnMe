@@ -4,13 +4,11 @@ Android app that shows an estimated balance of all your bank accounts without lo
 
 The app opens with the code **1111**. That is on purpose: it is a decoy anyone may see or film. The app holds no bank login, only the estimate you imported. You can change the code under **Instellingen** (the sliders icon at the top). Never use a real bank code there.
 
-## What's new in 0.1.0
+## What's new in 0.2.0
 
-First release.
+- Change the code: tap the sliders icon at the top of the home screen, then **Code wijzigen**. Enter your current code, then the new 4-digit code twice. 1111 stays the default.
 
-- Several banks and accounts side by side, with a total.
-- Green, bank-style screens (in Dutch), locked with the decoy code 1111.
-- Reads the CSV exports of Argenta, Crelan, KBC, Belfius, BNP Paribas Fortis, ING (BE + NL) and Revolut.
+Older releases: see [CHANGELOG.md](CHANGELOG.md).
 
 ## What it does
 
@@ -21,10 +19,10 @@ First release.
 
 ## Install
 
-1. On your phone, download `BankOnMe-0.1.0.apk` from the [latest release](https://github.com/LudaLunizz/BankOnMe/releases/latest) and open it. Android asks you to allow installs from your browser or file manager.
+1. On your phone, download `BankOnMe-0.2.0.apk` from the [latest release](https://github.com/LudaLunizz/BankOnMe/releases/latest) and open it. Android asks you to allow installs from your browser or file manager.
 2. Optional check: compare the file with `SHA256SUMS` in the release. The APK is signed with a certificate whose SHA-256 is
    `11496498ba8d6c8370ce2fff4df03e0a743a15ae6b86f3cf91faff43325e7057`
-   (`apksigner verify --print-certs BankOnMe-0.1.0.apk`).
+   (`apksigner verify --print-certs BankOnMe-0.2.0.apk`).
 
 ## Use
 
