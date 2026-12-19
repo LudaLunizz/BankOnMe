@@ -2,7 +2,7 @@
 
 Android app that shows an estimated balance of all your bank accounts without logging in to any bank. With cameras and AI everywhere, a bank code typed in public is no longer safe. So BankOnMe never asks for one. At home you export each bank's transactions as a CSV file and import them. Until your next import, the app shows the balance as of that export.
 
-The app opens with the code **1111**. That is on purpose: it is a decoy anyone may see or film. The app holds no bank login, only the estimate you imported.
+The app opens with the code **1111**. That is on purpose: it is a decoy anyone may see or film. The app holds no bank login, only the estimate you imported. You can change the code under **Instellingen** (the sliders icon at the top). Never use a real bank code there.
 
 ## What's new in 0.1.0
 
@@ -16,6 +16,7 @@ First release.
 
 - Reads exports by their column names (NL/FR/EN/DE). It tries `;`, `,` and tab as separators, and UTF-8 or Windows-1252 text. Checked layouts: KBC, Belfius, BNP Paribas Fortis, ING (BE + NL), Argenta, Crelan, Revolut. Other banks work if their columns have the usual names.
 - Balance: taken from the file's balance column (Crelan, KBC, Revolut), or from a start balance you enter once (Argenta, Belfius, BNP, ING). Every line booked after it is added. Overlapping exports are merged. Refused, reverted and pending lines are skipped.
+- A 4-digit code you can change in the settings (current code first, then the new code twice). If you forget it, the only way back in is to clear the app's data in Android's settings, which also deletes the imported data.
 - No permissions: no internet, no backup. Your data stays in the app on the phone. The app locks as soon as it leaves the screen, and Android's recent-apps view gets no screenshot of it (Android 13+).
 
 ## Install
@@ -28,7 +29,7 @@ First release.
 ## Use
 
 1. At home, export the transactions of each account as CSV from your bank's app or website.
-2. Open BankOnMe with 1111, tap **CSV importeren** and pick one or more files.
+2. Open BankOnMe with 1111 (or your own code), tap **CSV importeren** and pick one or more files.
 3. If a file has no balance column, enter the booked balance once (**Startsaldo**), as your bank app shows it at the end of that day. If a file names no account, the app asks which account it belongs to.
 
 Import the new exports every day or so. Lines you already imported are recognised and not counted twice.

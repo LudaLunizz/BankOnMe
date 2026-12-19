@@ -1,8 +1,9 @@
-// BankOnMe screens: PIN lock, home (total + accounts + recent lines), account page, import flow. Data lives in localStorage only.
+// BankOnMe screens: PIN lock, home (total + accounts + recent lines), account page, settings, import flow. Data lives in localStorage only.
 'use strict';
 const S = Saldo;
-const PIN = '1111'; // a decoy code anyone may film: no real bank code is ever typed into this app
 const KEY = 'bankonme';
+// Default 1111: a decoy code anyone may film; no real bank code is ever typed into this app. Changeable in settings.
+const pin = () => localStorage.getItem(KEY + '.pin') || '1111';
 let store = load(), view = { page: 'home' }, entry = '', sheetDone = null, toastT;
 
 function load() {
@@ -38,7 +39,7 @@ $('#pad').addEventListener('click', e => {
   entry = b.dataset.k === 'del' ? entry.slice(0, -1) : entry + b.textContent;
   dots();
   if (entry.length < 4) return;
-  if (entry === PIN) return setTimeout(() => { $('#lock').hidden = true; entry = ''; dots(); view = { page: 'home' }; render(); }, 120);
+  if (entry === pin()) return setTimeout(() => { $('#lock').hidden = true; entry = ''; dots(); view = { page: 'home' }; render(); }, 120);
   const d = $('#dots');
   d.classList.remove('shake'); void d.offsetWidth; d.classList.add('shake');
   $('#pinmsg').textContent = 'Foute code';
@@ -48,8 +49,10 @@ $('#pad').addEventListener('click', e => {
 // ---- pages ----
 const ICON_BACK = '<svg viewBox="0 0 24 24"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z"/></svg>';
 const ICON_LOCK = '<svg viewBox="0 0 24 24"><path d="M18 8h-1V6a5 5 0 0 0-10 0v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zm-6 9a2 2 0 1 1 0-4 2 2 0 0 1 0 4zm3.1-9H8.9V6a3.1 3.1 0 0 1 6.2 0v2z"/></svg>';
+const ICON_SET = '<svg viewBox="0 0 24 24" style="fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>';
 const topBar = back => `<div class="top">${back ? `<button class="iconbtn" data-go="home" aria-label="Terug">${ICON_BACK}</button>`
   : '<svg class="logo"><use href="#logo"/></svg>'}<span class="name">${back ? '' : 'BankOnMe'}</span>
+  ${back ? '' : `<button class="iconbtn" data-go="set" aria-label="Instellingen">${ICON_SET}</button>`}
   <button class="iconbtn" data-lock aria-label="Vergrendelen">${ICON_LOCK}</button></div>`;
 const txRow = (x, sub) => `<div class="tx"><div class="mid"><div class="t">${esc(x.text.split(' | ')[0] || 'Verrichting')}</div>
   <div class="s">${esc(sub)}</div></div><div class="amt">${signed(x.cents)}</div></div>`;
@@ -91,24 +94,31 @@ function accountPage(id) {
   </div><main><div class="card">${rows || '<div class="empty">Geen verrichtingen</div>'}</div></main>`;
 }
 
+function setPage() {
+  return `<div class="band">${topBar(true)}<div class="label">Instellingen</div></div><main><div class="card">
+    <button class="acc" data-act="pin"><span class="mid"><div class="t">Code wijzigen</div>
+      <div class="s">${localStorage.getItem(KEY + '.pin') ? 'Je eigen code is ingesteld' : 'Nu de standaardcode 1111'}</div></span></button></div></main>`;
+}
+
 function render() {
   if (view.page === 'acc' && !store.accounts[view.id]) view = { page: 'home' };
   $('#dock').hidden = view.page !== 'home';
-  $('#app').innerHTML = view.page === 'acc' ? accountPage(view.id) : homePage();
+  $('#app').innerHTML = view.page === 'acc' ? accountPage(view.id) : view.page === 'set' ? setPage() : homePage();
 }
 
 $('#app').addEventListener('click', async e => {
   const b = e.target.closest('button');
   if (!b) return;
   if (b.dataset.acc) { view = { page: 'acc', id: b.dataset.acc }; render(); scrollTo(0, 0); }
-  else if (b.dataset.go) { view = { page: 'home' }; render(); }
+  else if (b.dataset.go) { view = { page: b.dataset.go }; render(); scrollTo(0, 0); }
   else if ('lock' in b.dataset) lock();
+  else if (b.dataset.act === 'pin') { await askPin(); render(); }
   else if (b.dataset.act === 'start') { await askStart(view.id); render(); }
   else if (b.dataset.act === 'name') { await askName(view.id, false); render(); }
   else if (b.dataset.act === 'del' && await confirmDelete(view.id)) { delete store.accounts[view.id]; save(); render(); }
 });
 
-// Android back: close a sheet, leave an account page; false = let the app close.
+// Android back: close a sheet, leave an account or settings page; false = let the app close.
 window.back = () => {
   if (sheetDone) { sheetDone(null); return true; }
   if ($('#lock').hidden && view.page !== 'home') { view = { page: 'home' }; render(); return true; }
@@ -146,6 +156,17 @@ async function askStart(id) {
   [{ label: 'Later', value: 0 }, { label: 'Opslaan', value: 1, cls: 'main',
     check: f => (Number.isNaN(S.parseTyped(f.amt)) ? 'Vul een bedrag in, bv. 1234,56' : !S.parseDate(f.date) ? 'Kies een datum' : null) }]);
   if (r && r.value) { S.setStart(a, S.parseTyped(r.form.amt), S.parseDate(r.form.date)); save(); }
+}
+
+async function askPin() {
+  const code = (name, label) => `<label>${label}</label><input type="password" name="${name}" inputmode="numeric" maxlength="4" autocomplete="off">`;
+  const r = await sheet(`<h3>Code wijzigen</h3>
+    <p>Kies 4 cijfers. Gebruik nooit de code van je bankkaart of bank-app: deze code mag iedereen zien. Vergeet je ze, dan opent de app pas weer na het wissen van haar gegevens in de Android-instellingen.</p>
+    ${code('old', 'Huidige code')}${code('new', 'Nieuwe code')}${code('again', 'Nieuwe code nog eens')}`,
+  [{ label: 'Annuleren', value: 0 }, { label: 'Opslaan', value: 1, cls: 'main',
+    check: f => (f.old !== pin() ? 'De huidige code klopt niet' : !/^\d{4}$/.test(f.new) ? 'De nieuwe code moet 4 cijfers zijn'
+      : f.new !== f.again ? 'De nieuwe codes zijn niet gelijk' : null) }]);
+  if (r && r.value) { localStorage.setItem(KEY + '.pin', r.form.new); toast('Code gewijzigd'); }
 }
 
 async function askName(id, isNew) {

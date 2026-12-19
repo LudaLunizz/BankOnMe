@@ -28,7 +28,8 @@ Only the latest release (or the latest `main`, while there is no release) gets s
 
 ## What is not a vulnerability by itself
 
-- The code 1111 is public and the same for everyone, by design. It is a decoy that hides the balance from a passing look or a camera. It does not stop someone who holds your unlocked phone and knows the code.
+- The default code 1111 is public, by design. Like a code you set yourself, it is a decoy that hides the balance from a passing look or a camera. It does not stop someone who holds your unlocked phone and knows or guesses the code. There is no limit on wrong tries.
+- A code you set yourself is stored on the phone as typed. Hashing cannot protect a 4-digit code, since all 10,000 codes are tried in an instant. So never reuse a bank code.
 - The stored data is protected only by Android's own app sandbox and storage encryption. Someone with root, or with a debuggable build of the app, can read it.
 - On Android 12 and older, the recent-apps preview may still show the screen from just before the lock.
 - A wrong balance, for example from a bank layout that was read wrongly or a missing export, is a bug, not a security problem. Please open a normal issue, without your real bank data.

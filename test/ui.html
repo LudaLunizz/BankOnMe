@@ -1,6 +1,6 @@
 <!doctype html>
 <meta charset="utf-8">
-<!-- Drives assets/index.html in an iframe (phone size). #a = full flow, prints PASS/FAIL in #out; #lock #start #home #acc stop at a screen for a screenshot. -->
+<!-- Drives assets/index.html in an iframe (phone size). #a = full flow, prints PASS/FAIL in #out; #lock #start #home #acc #set stop at a screen for a screenshot. -->
 <style>html, body { margin: 0; background: #000; } iframe { border: 0; width: 412px; height: 915px; display: block; } #out { position: absolute; left: -9999px; }</style>
 <iframe id="f" src="../assets/index.html"></iframe>
 <pre id="out"></pre>
@@ -102,6 +102,29 @@ async function run() {
   await until(() => h3() === 'Contant verwijderen?', 'delete sheet');
   btn('Verwijderen');
   await until(() => $$('.acc').length === 2, 'account deleted');
+
+  // change the code in settings: the old code stops working, the new one opens
+  $('[data-go=set]').click();
+  check(/standaardcode 1111/.test($('.acc .s').textContent), 'settings page');
+  $('[data-act=pin]').click();
+  await until(() => h3() === 'Code wijzigen', 'code sheet');
+  if (phase === 'set') return;
+  fill('old', '0000'); fill('new', '2580'); fill('again', '2580'); btn('Opslaan');
+  check($('#sheet .err').textContent === 'De huidige code klopt niet', 'wrong current code accepted');
+  fill('old', '1111'); fill('new', '25a0'); btn('Opslaan');
+  check(/4 cijfers/.test($('#sheet .err').textContent), 'non-digit code accepted');
+  fill('new', '2580'); fill('again', '2581'); btn('Opslaan');
+  check(/niet gelijk/.test($('#sheet .err').textContent), 'different codes accepted');
+  fill('again', '2580'); btn('Opslaan');
+  await until(() => toast() === 'Code gewijzigd', 'code changed toast');
+  check(/eigen code/.test($('.acc .s').textContent), 'settings does not show the own code');
+  check(f.contentWindow.back() === true && $('.big'), 'back from settings');
+  f.contentWindow.lock();
+  for (const k of '1111') key(k);
+  check($('#pinmsg').textContent === 'Foute code', 'old code still opens the app');
+  await wait(400);
+  for (const k of '2580') key(k);
+  await until(() => $('#lock').hidden, 'new code does not open the app');
 
   // lock hides everything
   f.contentWindow.lock();
