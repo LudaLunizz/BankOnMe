@@ -1,0 +1,5 @@
+build/
+dist/
+# real bank exports: never in git
+test/real/
+screenshots/

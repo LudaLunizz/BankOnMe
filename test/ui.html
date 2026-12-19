@@ -1,0 +1,117 @@
+<!doctype html>
+<meta charset="utf-8">
+<!-- Drives assets/index.html in an iframe (phone size). #a = full flow, prints PASS/FAIL in #out; #lock #start #home #acc stop at a screen for a screenshot. -->
+<style>html, body { margin: 0; background: #000; } iframe { border: 0; width: 412px; height: 915px; display: block; } #out { position: absolute; left: -9999px; }</style>
+<iframe id="f" src="../assets/index.html"></iframe>
+<pre id="out"></pre>
+<script src="fixtures.js"></script>
+<script>
+const phase = location.hash.slice(1) || 'a', f = document.getElementById('f');
+const out = s => (document.getElementById('out').textContent = s);
+const wait = ms => new Promise(r => setTimeout(r, ms));
+async function until(fn, what) { for (let t = 0; t < 4000; t += 25) { if (fn()) return; await wait(25); } throw new Error('timeout: ' + what); }
+const check = (c, m) => { if (!c) throw new Error(m); };
+const $ = s => f.contentDocument.querySelector(s), $$ = s => [...f.contentDocument.querySelectorAll(s)];
+const key = k => $$('#pad button').find(b => b.textContent === k).click();
+const btn = label => $$('#sheet button').find(b => b.textContent === label).click();
+const fill = (name, v) => { $(`#sheet input[name=${name}]`).value = v; };
+const h3 = () => (!$('#veil').hidden && $('#sheet h3') ? $('#sheet h3').textContent : '');
+const toast = () => (!$('#toast').hidden ? $('#toast').textContent : '');
+async function unlock() { for (const k of '1111') key(k); await until(() => $('#lock').hidden, 'unlock'); }
+async function upload(files) {
+  const w = f.contentWindow, dt = new w.DataTransfer();
+  for (const [name, text] of files) dt.items.add(new w.File([text], name));
+  $('#toast').hidden = true;
+  $('#file').files = dt.files;
+  $('#file').dispatchEvent(new w.Event('change'));
+}
+
+async function run() {
+  check(!$('#lock').hidden && $('#app').innerHTML === '', 'lock not shown at start');
+  if (phase === 'lock') { key('1'); key('1'); return; }
+  for (const k of '1234') key(k);
+  check($('#pinmsg').textContent === 'Foute code', 'wrong code not refused');
+  await wait(400);
+  check($('#lock').hidden === false, 'wrong code opened the app');
+  await unlock();
+  check($('.empty'), 'empty state missing');
+
+  // Argenta (no balance in the file) + Crelan (balance in the file)
+  await upload([['argenta.csv', FIX.argenta], ['crelan.csv', FIX.crelan]]);
+  await until(() => h3() === 'Nieuwe rekening', 'name sheet Argenta');
+  check($('#sheet input[name=name]').value === 'Rekening 6548', 'default name');
+  fill('name', 'Argenta'); btn('Opslaan');
+  await until(() => h3() === 'Startsaldo Argenta', 'start sheet');
+  btn('Opslaan');
+  await until(() => $('#sheet .err').textContent, 'empty amount refused');
+  fill('amt', '1.000,00');
+  if (phase === 'start') return;
+  fill('date', '2026-12-17'); btn('Opslaan');
+  await until(() => h3() === 'Nieuwe rekening', 'name sheet Crelan');
+  fill('name', 'Crelan'); btn('Opslaan');
+  await until(() => toast(), 'import toast');
+  check(toast() === 'Argenta: 2 nieuw · Crelan: 2 nieuw', 'toast: ' + toast());
+  check($('.big').textContent === '€ 1.397,87', 'total: ' + $('.big').textContent);
+  check($$('.acc .t').map(e => e.textContent).join() === 'Argenta,Crelan', 'account names');
+  check($$('.acc .amt').map(e => e.textContent).join() === '€ 919,72,€ 478,15', 'account balances');
+  check($$('.tx').length === 4, 'recent lines');
+  if (phase === 'home') return;
+
+  $$('.acc').find(b => b.textContent.includes('Argenta')).click();
+  check($('.big').textContent === '€ 919,72', 'account page balance');
+  check($$('.day').length === 2 && $$('.tx').length === 2, 'account page lines');
+  if (phase === 'acc') return;
+  check(f.contentWindow.back() === true && $('.acc'), 'back to home');
+
+  // the same export again adds nothing and asks nothing
+  await upload([['argenta.csv', FIX.argenta]]);
+  await until(() => toast(), 'reimport toast');
+  check(toast() === 'Argenta: 0 nieuw' && h3() === '', 'reimport: ' + toast());
+
+  // a file that is not a bank export
+  await upload([['foto.csv', 'hello;world\n1;2\n']]);
+  await until(() => h3() === 'foto.csv niet ingelezen', 'error sheet');
+  btn('OK');
+
+  // a file without account number, with HTML in its text, goes to a new account; start balance later
+  await upload([['cash.csv', 'Date;Description;Debit;Credit\n18/12/2026;<img src=x onerror="parent.hacked=1">;12,00;\n']]);
+  await until(() => h3() === 'Welke rekening?', 'pick sheet');
+  check($$('#sheet input[name=acc]')[0].checked, 'first account not preselected');
+  $$('#sheet input[name=acc]').find(i => i.value === '').checked = true;
+  btn('Importeren');
+  await until(() => $('#sheet .err').textContent, 'new account needs a name');
+  fill('name', 'Contant'); btn('Importeren');
+  await until(() => h3() === 'Startsaldo Contant', 'start sheet Contant');
+  btn('Later');
+  await until(() => toast(), 'cash toast');
+  check($('.pill') && /1 rekening zonder startsaldo/.test($('.pill').textContent), 'missing-start pill');
+  check($('.big').textContent === '€ 1.397,87', 'total changed by account without start');
+  check(!$('#app img') && !window.hacked, 'HTML in a CSV was rendered');
+
+  // data survives a restart; the app opens locked
+  const reloaded = new Promise(r => f.addEventListener('load', r, { once: true }));
+  f.contentWindow.location.reload();
+  await reloaded;
+  check(!$('#lock').hidden, 'not locked after restart');
+  await unlock();
+  check($('.big').textContent === '€ 1.397,87' && $$('.acc').length === 3, 'data lost after restart');
+
+  // delete an account
+  $$('.acc').find(b => b.textContent.includes('Contant')).click();
+  $$('.chip').find(b => b.textContent === 'Verwijderen').click();
+  await until(() => h3() === 'Contant verwijderen?', 'delete sheet');
+  btn('Verwijderen');
+  await until(() => $$('.acc').length === 2, 'account deleted');
+
+  // lock hides everything
+  f.contentWindow.lock();
+  check(!$('#lock').hidden && $('#app').innerHTML === '' && $('#dock').hidden, 'lock');
+}
+
+let started = false;
+f.addEventListener('load', () => {
+  if (started) return;
+  started = true;
+  run().then(() => out('PASS ' + phase), e => out('FAIL ' + phase + ': ' + e.message));
+});
+</script>
