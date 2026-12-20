@@ -4,10 +4,10 @@ Android app that shows an estimated balance of all your bank accounts without lo
 
 The app opens with the code **1111**. That is on purpose: it is a decoy anyone may see or film. The app holds no bank login, only the estimate you imported. You can change the code in the settings (the sliders icon at the top). Never use a real bank code there.
 
-## What's new in 0.3.1
+## What's new in 0.3.2
 
-- The pound shows as £ in every language (French showed "£GB", Spanish "GBP").
-- From 0.3.0: Dutch, English, French, German and Spanish; banks from Germany, Austria, France, Spain, the UK and Ireland, plus Wise (list below); pound support, with one amount per currency in the total.
+- After each import the app shows what it read and reminds you to delete the CSV files: they hold all your transactions, readable by anyone or any app with access to your files.
+- No phone-to-phone transfer: when you move to a new phone, Android no longer copies BankOnMe's data. On Android 12 and newer, "no backup" alone did not stop that.
 
 Older releases: see [CHANGELOG.md](CHANGELOG.md).
 
@@ -25,20 +25,21 @@ Older releases: see [CHANGELOG.md](CHANGELOG.md).
 - Balance: taken from the file's balance column (Crelan, KBC, Revolut), or from a start balance you enter once (Argenta, Belfius, BNP, ING). Every line booked after it is added. Overlapping exports are merged. Refused, reverted and pending lines are skipped.
 - In Dutch, English, French, German and Spanish. It follows the phone's language; pick another under settings, **Language**.
 - A 4-digit code you can change in the settings (current code first, then the new code twice). If you forget it, the only way back in is to clear the app's data in Android's settings, which also deletes the imported data.
-- No permissions: no internet, no backup. Your data stays in the app on the phone. The app locks as soon as it leaves the screen, and Android's recent-apps view gets no screenshot of it (Android 13+).
+- No permissions: no internet, no backup, no phone-to-phone transfer. Your data stays in the app on the phone. The app locks as soon as it leaves the screen, and Android's recent-apps view gets no screenshot of it (Android 13+).
 
 ## Install
 
-1. On your phone, download `BankOnMe-0.3.1.apk` from the [latest release](https://github.com/LudaLunizz/BankOnMe/releases/latest) and open it. Android asks you to allow installs from your browser or file manager.
+1. On your phone, download `BankOnMe-0.3.2.apk` from the [latest release](https://github.com/LudaLunizz/BankOnMe/releases/latest) and open it. Android asks you to allow installs from your browser or file manager.
 2. Optional check: compare the file with `SHA256SUMS` in the release. The APK is signed with a certificate whose SHA-256 is
    `11496498ba8d6c8370ce2fff4df03e0a743a15ae6b86f3cf91faff43325e7057`
-   (`apksigner verify --print-certs BankOnMe-0.3.1.apk`).
+   (`apksigner verify --print-certs BankOnMe-0.3.2.apk`).
 
 ## Use
 
 1. At home, export the transactions of each account as CSV from your bank's app or website.
 2. Open BankOnMe with 1111 (or your own code), tap **Import CSV** and pick one or more files.
 3. If a file has no balance column, enter the booked balance once (**Start balance**), as your bank app shows it at the end of that day. If a file names no account, the app asks which account it belongs to.
+4. Delete the CSV files afterwards (the app reminds you). They hold all your transactions, and anyone or any app that can open your files can read them. BankOnMe keeps only what it needs, inside its own app folder.
 
 Import the new exports every day or so. Lines you already imported are recognised and not counted twice.
 

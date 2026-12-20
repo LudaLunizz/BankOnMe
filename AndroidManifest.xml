@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- No permissions at all: BankOnMe cannot reach the internet, it only reads the CSV files you pick. -->
+<!-- No permissions at all: BankOnMe cannot reach the internet, it only reads the CSV files you pick.
+     No backup and no phone-to-phone transfer of its data either (res/xml/no_transfer.xml). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="tech.bankonme" android:versionCode="4" android:versionName="0.3.1">
+    package="tech.bankonme" android:versionCode="5" android:versionName="0.3.2">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36" />
     <application android:label="BankOnMe" android:icon="@mipmap/ic_launcher"
-        android:allowBackup="false" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+        android:allowBackup="false" android:dataExtractionRules="@xml/no_transfer"
+        android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
         <activity android:name=".Main" android:exported="true" android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|keyboardHidden">
             <intent-filter>
