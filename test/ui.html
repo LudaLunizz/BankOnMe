@@ -1,7 +1,8 @@
 <!doctype html>
 <meta charset="utf-8">
-<!-- Drives assets/index.html in an iframe (phone size). #a = full flow, prints PASS/FAIL in #out; #lock #start #home #acc #set stop at a screen for a screenshot. -->
+<!-- Drives assets/index.html in an iframe (phone size). #a = full flow, prints PASS/FAIL in #out; #lock #start #home #acc #set #gbp stop at a screen for a screenshot. -->
 <style>html, body { margin: 0; background: #000; } iframe { border: 0; width: 412px; height: 915px; display: block; } #out { position: absolute; left: -9999px; }</style>
+<script>localStorage.setItem('bankonme.lang', 'nl'); // the checks below read Dutch texts; English is checked at the end</script>
 <iframe id="f" src="../assets/index.html"></iframe>
 <pre id="out"></pre>
 <script src="fixtures.js"></script>
@@ -16,6 +17,7 @@ const key = k => $$('#pad button').find(b => b.textContent === k).click();
 const btn = label => $$('#sheet button').find(b => b.textContent === label).click();
 const fill = (name, v) => { $(`#sheet input[name=${name}]`).value = v; };
 const h3 = () => (!$('#veil').hidden && $('#sheet h3') ? $('#sheet h3').textContent : '');
+const sp = s => s.replace(/\s/g, ' '); // Intl puts a no-break space between € and the amount
 const toast = () => (!$('#toast').hidden ? $('#toast').textContent : '');
 async function unlock() { for (const k of '1111') key(k); await until(() => $('#lock').hidden, 'unlock'); }
 async function upload(files) {
@@ -51,14 +53,14 @@ async function run() {
   fill('name', 'Crelan'); btn('Opslaan');
   await until(() => toast(), 'import toast');
   check(toast() === 'Argenta: 2 nieuw · Crelan: 2 nieuw', 'toast: ' + toast());
-  check($('.big').textContent === '€ 1.397,87', 'total: ' + $('.big').textContent);
+  check(sp($('.big').textContent) === '€ 1.397,87', 'total: ' + sp($('.big').textContent));
   check($$('.acc .t').map(e => e.textContent).join() === 'Argenta,Crelan', 'account names');
-  check($$('.acc .amt').map(e => e.textContent).join() === '€ 919,72,€ 478,15', 'account balances');
+  check($$('.acc .amt').map(e => sp(e.textContent)).join() === '€ 919,72,€ 478,15', 'account balances');
   check($$('.tx').length === 4, 'recent lines');
   if (phase === 'home') return;
 
   $$('.acc').find(b => b.textContent.includes('Argenta')).click();
-  check($('.big').textContent === '€ 919,72', 'account page balance');
+  check(sp($('.big').textContent) === '€ 919,72', 'account page balance');
   check($$('.day').length === 2 && $$('.tx').length === 2, 'account page lines');
   if (phase === 'acc') return;
   check(f.contentWindow.back() === true && $('.acc'), 'back to home');
@@ -85,7 +87,7 @@ async function run() {
   btn('Later');
   await until(() => toast(), 'cash toast');
   check($('.pill') && /1 rekening zonder startsaldo/.test($('.pill').textContent), 'missing-start pill');
-  check($('.big').textContent === '€ 1.397,87', 'total changed by account without start');
+  check(sp($('.big').textContent) === '€ 1.397,87', 'total changed by account without start');
   check(!$('#app img') && !window.hacked, 'HTML in a CSV was rendered');
 
   // data survives a restart; the app opens locked
@@ -94,7 +96,7 @@ async function run() {
   await reloaded;
   check(!$('#lock').hidden, 'not locked after restart');
   await unlock();
-  check($('.big').textContent === '€ 1.397,87' && $$('.acc').length === 3, 'data lost after restart');
+  check(sp($('.big').textContent) === '€ 1.397,87' && $$('.acc').length === 3, 'data lost after restart');
 
   // delete an account
   $$('.acc').find(b => b.textContent.includes('Contant')).click();
@@ -125,6 +127,32 @@ async function run() {
   await wait(400);
   for (const k of '2580') key(k);
   await until(() => $('#lock').hidden, 'new code does not open the app');
+
+  // switch to English: every screen follows, money in the English way, and the choice stays after a lock
+  $('[data-go=set]').click();
+  $('[data-act=lang]').click();
+  await until(() => h3() === 'Taal', 'language sheet');
+  $$('#sheet input[name=lang]').find(i => i.value === 'en').checked = true;
+  btn('Opslaan');
+  await until(() => $('[data-act=lang] .t') && $('[data-act=lang] .t').textContent === 'Language', 'settings in English');
+  check(f.contentWindow.back() === true && $('.label').textContent === 'Total estimated balance', 'home in English');
+  check(sp($('.big').textContent) === '€1,397.87', 'English money: ' + $('.big').textContent);
+  f.contentWindow.lock();
+  check($('#lock .hint').textContent === 'Enter your code' && $('#importbtn').textContent === 'Import CSV', 'static texts in English');
+  for (const k of '2580') key(k);
+  await until(() => $('#lock').hidden, 'unlock after language switch');
+
+  // a pound account (Starling names no account): only "new account" is offered, and the total shows euro and pound apart
+  await upload([['starling.csv', FIX.starling]]);
+  await until(() => h3() === 'Which account?', 'pick sheet Starling');
+  check($$('#sheet input[name=acc]').length === 1 && $('#sheet input[name=acc]').checked, 'euro accounts offered for a pound file');
+  fill('name', 'Starling'); btn('Import');
+  await until(() => toast(), 'Starling toast');
+  check(toast() === 'Starling: 2 new', 'toast: ' + toast());
+  check($$('.big .num').map(e => sp(e.textContent)).join() === '€1,397.87,£246.90', 'total per currency: ' + sp($('.big').textContent));
+  check($$('.acc .amt').map(e => sp(e.textContent)).join() === '€919.72,€478.15,£246.90', 'balances: ' + $$('.acc .amt').map(e => e.textContent));
+  check($$('.tx').some(e => /Coffee Place.*-£3\.10/.test(sp(e.textContent))), 'recent line in pound');
+  if (phase === 'gbp') return;
 
   // lock hides everything
   f.contentWindow.lock();

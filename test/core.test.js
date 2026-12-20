@@ -2,7 +2,8 @@
 'use strict';
 const assert = require('node:assert/strict');
 const S = require('../assets/core.js');
-const { argenta, crelan, kbc, belfius, bnp, ing, ingnl, revolut, split } = require('./fixtures.js');
+const FIX = require('./fixtures.js');
+const { argenta, crelan, kbc, belfius, bnp, ing, ingnl, revolut, split } = FIX;
 const one = text => { const f = S.parse(text); assert.equal(f.parts.length, 1); return f.parts[0]; };
 
 
@@ -23,11 +24,11 @@ assert.equal(p.txs[1].cents, -200);
 let st = S.empty();
 S.add(st, one(argenta), undefined, 'Argenta');
 S.add(st, one(crelan), undefined, 'Crelan');
-assert.equal(S.total(st).cents, 47815);
+assert.deepEqual(S.total(st).sums, { EUR: 47815 });
 assert.equal(S.total(st).missing, 1);
 S.setStart(st.accounts.BE11973125936548, 100000, '2026-12-17'); // read in the bank app on the evening of the 17th
 assert.equal(S.estimate(st.accounts.BE11973125936548).cents, 100000 - 8028);
-assert.deepEqual(S.total(st), { cents: 100000 - 8028 + 47815, asOf: '2026-12-18', missing: 0 });
+assert.deepEqual(S.total(st), { sums: { EUR: 100000 - 8028 + 47815 }, asOf: '2026-12-18', missing: 0 });
 // Next day's exports overlap: only new lines count.
 assert.equal(S.add(st, one(argenta)), 0);
 assert.equal(S.add(st, one(crelan.replace('Datum;', 'Datum;').replace('18/12/2026;-21.85;478.15', '19/12/2026;-10.00;468.15;EUR;Bakker;;Kaartbetaling;;BE91 1030 1234 5676\n18/12/2026;-21.85;478.15'))), 1);
@@ -38,7 +39,7 @@ let f = S.parse(kbc);
 assert.deepEqual(f.parts.map(q => [q.account, q.txs.length, q.anchor.cents]), [['BE68539007547034', 3, 149650], ['BE05735000000075', 1, 510000]]);
 st = S.empty();
 for (const q of f.parts) S.add(st, q);
-assert.equal(S.total(st).cents, 149650 + 510000);
+assert.deepEqual(S.total(st).sums, { EUR: 149650 + 510000 });
 assert.equal(st.accounts.BE68539007547034.name, 'Rekening 7034');
 // Same file again: nothing new. A morning export of the same day (fewer lines) must not roll the balance back.
 assert.equal(S.parse(kbc).parts.reduce((n, q) => n + S.add(st, q), 0), 0);
@@ -51,7 +52,7 @@ st = S.empty();
 S.add(st, p);
 assert.equal(S.total(st), null);
 S.setStart(st.accounts[p.account], 100000, '2026-12-17');
-assert.equal(S.total(st).cents, 100000 - 4217);
+assert.deepEqual(S.total(st).sums, { EUR: 100000 - 4217 });
 
 // BNP: refused line skipped.
 assert.deepEqual(one(bnp).txs.map(t => t.cents), [-2000]);
@@ -75,7 +76,7 @@ p = one(split);
 assert.equal(p.account, null);
 assert.deepEqual(p.txs.map(t => t.cents), [-1200, 500]);
 st = S.empty();
-assert.throws(() => S.add(st, p), /kies de rekening/);
+assert.throws(() => S.add(st, p), /choose the account/);
 assert.equal(S.add(st, p, 'acc1', 'Contant'), 2);
 
 // Windows-1252 file (é as one byte) decodes.
@@ -83,12 +84,76 @@ const bytes = Uint8Array.from([...`Date;Montant;Communication\n18/12/2026;-1,00;
 assert.equal(one(S.decode(bytes)).txs[0].text, 'café');
 
 // A dated line with a broken amount stops the import; an unknown file says what it saw.
-assert.throws(() => S.parse('Datum;Bedrag\n18/12/2026;abc\n'), /Regel 2/);
-assert.throws(() => S.parse('foo;bar\n1;2\n'), /Eerste regel: foo;bar/);
+assert.throws(() => S.parse('Datum;Bedrag\n18/12/2026;abc\n'), { code: 'amount', args: [2, 'abc'] });
+assert.throws(() => S.parse('foo;bar\n1;2\n'), { code: 'cols', args: ['foo;bar'] });
+
+// Other countries: [fixture, parts as [account, lines, balance in the file], first line [date, cents], its title].
+const WORLD = [
+  ['sparkasse', [['DE10100000000000000001', 2, null]], ['2026-12-18', -4590], 'STADTWERKE'],
+  ['dkb', [['DE10100000000000000002', 2, null]], ['2026-12-18', -2735], 'Supermarkt'],
+  ['ingde', [['DE10100000000000000003', 2, 118040]], ['2026-12-18', -1960], 'REWE'],
+  ['n26', [['Main Account', 2, null], ['Savings', 1, null]], ['2026-12-18', -450], 'Cafe Test'],
+  ['commerzbank', [['DE10100000000000000004', 2, null]], ['2026-12-18', -3210], 'Versicherung Dezember'],
+  ['deutschebank', [[null, 2, null]], ['2026-12-18', -6000], 'TANKSTELLE'],
+  ['volksbank', [['DE10100000000000000006', 2, 78080]], ['2026-12-18', -1920], 'Apotheke'],
+  ['erste', [[null, 2, null]], ['2026-12-18', -2345], 'BILLA'],
+  ['socgen', [[null, 2, null]], ['2026-12-18', -1530], 'CARTE X1234 MONOPRIX'],
+  ['banquepostale', [[null, 2, null]], ['2026-12-18', -420], 'ACHAT CB BOULANGERIE 17.12.26'],
+  ['boursorama', [['00012345678', 2, null]], ['2026-12-18', -3215], 'CARTE 17/12/26 SUPERMARCHE'],
+  ['creditmutuel', [[null, 2, 48750]], ['2026-12-18', -1250], 'PAIEMENT CB PHARMACIE'],
+  ['bnpfr', [[null, 2, null]], ['2026-12-18', -4580], 'FACTURE CARTE DU 17122026 CARREFOUR'],
+  ['imagin', [[null, 2, 49001]], ['2026-12-18', -999], 'COMPRA TARJETA MERCADONA'],
+  ['barclays', [['20-00-00 12345678', 2, null]], ['2026-12-18', -1299], 'STREAMING SERVICE'],
+  ['lloyds', [[null, 2, 99660]], ['2026-12-18', -340], 'COFFEE SHOP'],
+  ['natwest', [['TEST CURRENT', 2, 99101]], ['2026-12-18', -899], 'CARD 1234 18DEC26 , BOOKSHOP'],
+  ['monzo', [[null, 2, 9575]], ['2026-12-17', 10000], 'Test Person'],
+  ['starling', [[null, 2, 24690]], ['2026-12-17', 25000], 'Test Person'],
+  ['nationwide', [[null, 2, 99456]], ['2026-12-18', -544], 'CORNER SHOP'],
+  ['aib', [['123456-12345678', 2, 47690]], ['2026-12-18', -2310], 'VDP-TESCO'],
+  ['boi', [[null, 3, 119550]], ['2026-12-17', 200000], 'SALARY'],
+  ['wise', [[null, 2, 9250]], ['2026-12-18', -750], 'Card transaction of 7.50 EUR issued by Museum'],
+];
+for (const [name, parts, first, title] of WORLD) {
+  const f = S.parse(FIX[name]), t = f.parts[0].txs[0];
+  assert.deepEqual(f.parts.map(q => [q.account, q.txs.length, q.anchor && q.anchor.cents]), parts, name);
+  assert.deepEqual([t.date, t.cents, t.text.split(' | ')[0]], [...first, title], name);
+}
+// Deutsche Bank: an empty Betrag takes the Haben column.
+assert.equal(one(FIX.deutschebank).txs[1].cents, 2500);
+// Société Générale with a typographic apostrophe in the header reads the same.
+assert.equal(one(FIX.socgen.replace(/'/g, '\u2019')).txs.length, 2);
+// Starling's Reference is text, not an id: tomorrow's export with only a new "Coffee" line still adds it.
+st = S.empty();
+S.add(st, one(FIX.starling), 'starling');
+assert.equal(S.add(st, one('Date,Counter Party,Reference,Type,Amount (GBP),Balance (GBP)\n19/12/2026,Coffee Place,Coffee,CONTACTLESS,-3.10,243.80\n'), 'starling'), 1);
+// Currency: the UK files read as pound (from a currency column, "(GBP)", "£" or a sort code), every other layout as euro.
+assert.deepEqual(Object.keys(FIX).filter(k => S.parse(FIX[k]).parts.some(q => q.cur !== 'EUR')),
+  ['barclays', 'lloyds', 'natwest', 'monzo', 'starling', 'nationwide']);
+// Pounds and euros are summed apart; a pound file never lands in a euro account; Revolut's "Current" in GBP gets its own account.
+st = S.empty();
+S.add(st, one(FIX.argenta)); S.setStart(st.accounts.BE11973125936548, 100000, '2026-12-17');
+S.add(st, one(FIX.starling), 'starling');
+assert.deepEqual(S.total(st).sums, { EUR: 100000 - 8028, GBP: 24690 });
+assert.throws(() => S.add(st, one(FIX.starling), 'BE11973125936548'), /in GBP, the account in EUR/);
+S.add(st, S.parse(FIX.revolut).parts[0]);
+const gbp = one(FIX.revolut.replace(/EUR/g, 'GBP').split('\n').filter(l => !l.includes('Savings')).join('\n'));
+assert.equal(S.idFor(st, gbp.account, gbp.cur), 'Current GBP');
+assert.equal(S.idFor(st, 'Current', 'EUR'), 'Current');
+assert.equal(S.currency({}), 'EUR'); // an account saved before currencies existed
+// Month/day files (Deutsche Bank in English) are recognised; day/month stays the default.
+assert.deepEqual(one('Booking date;Amount\n12/18/2026;-1,00\n12/01/2026;2,00\n').txs.map(t => t.date), ['2026-12-18', '2026-12-01']);
+assert.deepEqual(one('Booking date;Amount\n01/12/2026;-1,00\n').txs.map(t => t.date), ['2026-12-01']);
+for (const [s, d] of [['18.12.26', '2026-12-18'], ['05 Jan 2026', '2026-01-05'], ['5 Sept 2026', '2026-09-05'], ['18-Dec-26', '2026-12-18'],
+  ['31 Abc 2026', null], ['Kontostand', null]]) assert.equal(S.parseDate(s), d, s);
 
 assert.equal(S.parseCents('1.234,56 EUR', true), 123456);
 assert.equal(S.parseCents('-1,234.56', false), -123456);
-for (const [s, c] of [['1234,56', 123456], ['1.234,56', 123456], ['1234.56', 123456], ['1234', 123400], ['1.234', 123400], ['-5', -500]])
+for (const [s, c] of [['1234,56', 123456], ['1.234,56', 123456], ['1234.56', 123456], ['1234', 123400], ['1.234', 123400], ['-5', -500],
+  ['1,234.56', 123456], ['1,234', 123400], ['1 234,56', 123456], ['12,5', 1250], ['12.5', 1250]])
   assert.equal(S.parseTyped(s), c, s);
-assert.equal(S.euro(-123456), '-€ 1.234,56');
+
+// Every language has every text, of the same kind (text or function).
+const I18N = require('../assets/i18n.js');
+for (const l in I18N) for (const k of new Set([...Object.keys(I18N.nl), ...Object.keys(I18N[l])]))
+  assert.equal(typeof I18N[l][k], typeof I18N.nl[k], `${l}.${k}`);
 console.log('core: all checks pass');

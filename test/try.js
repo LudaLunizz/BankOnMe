@@ -4,6 +4,7 @@
 'use strict';
 const fs = require('node:fs'), path = require('node:path');
 const S = require('../assets/core.js');
+const fmt = (c, cur = 'EUR') => new Intl.NumberFormat('nl-BE', { style: 'currency', currency: cur }).format(c / 100);
 
 const args = process.argv.slice(2), st = S.empty(), starts = [];
 while (args[0] === '--start') {
@@ -20,9 +21,9 @@ for (const p of args) {
   console.log(`\n${p}\n  columns: ${f.columns.join(' ; ')}`);
   for (const q of f.parts) {
     const dates = q.txs.map(t => t.date).sort();
-    const id = q.account || path.basename(p);
+    const id = S.idFor(st, q.account || path.basename(p), q.cur);
     console.log(`  account ${q.account || '(not in file, using "' + id + '")'}: ${q.txs.length} lines, ${dates[0]} .. ${dates[dates.length - 1]}, ` +
-      `balance in file: ${q.anchor ? `${S.euro(q.anchor.cents)} after ${q.anchor.date}` : 'none'}, new: ${S.add(st, q, id)}`);
+      `balance in file: ${q.anchor ? `${fmt(q.anchor.cents, q.cur)} after ${q.anchor.date}` : 'none'}, new: ${S.add(st, q, id)}`);
   }
 }
 for (const s of starts) {
@@ -32,11 +33,11 @@ for (const s of starts) {
 console.log('\n=== estimate ===');
 for (const [id, a] of Object.entries(st.accounts)) {
   const e = S.estimate(a);
-  console.log(e ? `${id}: ${S.euro(e.cents)}  (as of ${e.asOf}; ${S.euro(a.anchor.cents)} on ${a.anchor.date} + ${e.after.length} lines after)`
+  console.log(e ? `${id}: ${fmt(e.cents, a.cur)}  (as of ${e.asOf}; ${fmt(a.anchor.cents, a.cur)} on ${a.anchor.date} + ${e.after.length} lines after)`
     : `${id}: no balance in the files -> add --start ${id}=AMOUNT@DATE (booked balance from the bank app, end of that day)`);
 }
 const t = S.total(st);
-if (t) console.log(`TOTAL ${S.euro(t.cents)} (as of ${t.asOf}${t.missing ? `, ${t.missing} account(s) without a balance left out` : ''})`);
-const all = Object.values(st.accounts).flatMap(a => Object.values(a.txs).map(x => ({ ...x, acc: a.name })));
+if (t) console.log(`TOTAL ${Object.entries(t.sums).map(([c, v]) => fmt(v, c)).join(' + ')} (as of ${t.asOf}${t.missing ? `, ${t.missing} account(s) without a balance left out` : ''})`);
+const all = Object.values(st.accounts).flatMap(a => Object.values(a.txs).map(x => ({ ...x, acc: a.name, cur: a.cur })));
 for (const x of all.sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 8))
-  console.log(`  ${x.date}  ${S.euro(x.cents).padStart(12)}  ${x.acc.padEnd(14)} ${x.text.slice(0, 44)}`);
+  console.log(`  ${x.date}  ${fmt(x.cents, x.cur).padStart(12)}  ${x.acc.padEnd(14)} ${x.text.slice(0, 44)}`);

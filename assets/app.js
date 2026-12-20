@@ -4,7 +4,20 @@ const S = Saldo;
 const KEY = 'bankonme';
 // Default 1111: a decoy code anyone may film; no real bank code is ever typed into this app. Changeable in settings.
 const pin = () => localStorage.getItem(KEY + '.pin') || '1111';
-let store = load(), view = { page: 'home' }, entry = '', sheetDone = null, toastT;
+let store = load(), view = { page: 'home' }, entry = '', sheetDone = null, toastT, T, LOC, money;
+
+// Language: the one picked in settings, else the phone's, else English. LOC keeps the phone's region (fr-BE, de-AT) for dates and money.
+function setLang(l) {
+  if (!I18N[l]) l = 'en';
+  const phone = navigator.language || '';
+  T = I18N[l]; LOC = phone.startsWith(l) ? phone : l;
+  const nf = {};
+  money = (c, cur = 'EUR') => (nf[cur] || (nf[cur] = new Intl.NumberFormat(LOC, { style: 'currency', currency: cur }))).format(c / 100);
+  document.documentElement.lang = l;
+  document.querySelectorAll('[data-t]').forEach(e => (e.textContent = T[e.dataset.t]));
+  document.querySelectorAll('[data-ta]').forEach(e => e.setAttribute('aria-label', T[e.dataset.ta]));
+}
+setLang(localStorage.getItem(KEY + '.lang') || (navigator.language || '').slice(0, 2));
 
 function load() {
   const raw = localStorage.getItem(KEY);
@@ -18,10 +31,12 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 const LONG = { weekday: 'long', day: 'numeric', month: 'long' };
-const day = (iso, o = { weekday: 'short', day: 'numeric', month: 'short' }) => new Date(iso + 'T12:00:00').toLocaleDateString('nl-BE', o);
+const day = (iso, o = { weekday: 'short', day: 'numeric', month: 'short' }) => new Date(iso + 'T12:00:00').toLocaleDateString(LOC, o);
 const mask = id => (/^[A-Z]{2}\d{2}[A-Z0-9]{10,}$/.test(id) ? `${id.slice(0, 4)} •••• ${id.slice(-4)}` : '');
-const eur = c => `<span class="num">${esc(S.euro(c))}</span>`;
-const signed = c => `<span class="num${c > 0 ? ' pos' : ''}">${c > 0 ? '+' : ''}${esc(S.euro(c))}</span>`;
+const eur = (c, cur) => `<span class="num">${esc(money(c, cur))}</span>`;
+const signed = (c, cur) => `<span class="num${c > 0 ? ' pos' : ''}">${c > 0 ? '+' : ''}${esc(money(c, cur))}</span>`;
+const noBal = cur => esc(money(0, cur).replace(/[\d.,]+/, '—')); // "€ —", "£—", "— €": the currency sign where the phone puts it
+const accLabel = id => (mask(id) ? T.account(id.slice(-4)) : id);
 const byDate = (a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0);
 
 // ---- lock ----
@@ -42,7 +57,7 @@ $('#pad').addEventListener('click', e => {
   if (entry === pin()) return setTimeout(() => { $('#lock').hidden = true; entry = ''; dots(); view = { page: 'home' }; render(); }, 120);
   const d = $('#dots');
   d.classList.remove('shake'); void d.offsetWidth; d.classList.add('shake');
-  $('#pinmsg').textContent = 'Foute code';
+  $('#pinmsg').textContent = T.wrong;
   setTimeout(() => { entry = ''; dots(); }, 300);
 });
 
@@ -50,31 +65,31 @@ $('#pad').addEventListener('click', e => {
 const ICON_BACK = '<svg viewBox="0 0 24 24"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z"/></svg>';
 const ICON_LOCK = '<svg viewBox="0 0 24 24"><path d="M18 8h-1V6a5 5 0 0 0-10 0v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zm-6 9a2 2 0 1 1 0-4 2 2 0 0 1 0 4zm3.1-9H8.9V6a3.1 3.1 0 0 1 6.2 0v2z"/></svg>';
 const ICON_SET = '<svg viewBox="0 0 24 24" style="fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>';
-const topBar = back => `<div class="top">${back ? `<button class="iconbtn" data-go="home" aria-label="Terug">${ICON_BACK}</button>`
+const topBar = back => `<div class="top">${back ? `<button class="iconbtn" data-go="home" aria-label="${T.back}">${ICON_BACK}</button>`
   : '<svg class="logo"><use href="#logo"/></svg>'}<span class="name">${back ? '' : 'BankOnMe'}</span>
-  ${back ? '' : `<button class="iconbtn" data-go="set" aria-label="Instellingen">${ICON_SET}</button>`}
-  <button class="iconbtn" data-lock aria-label="Vergrendelen">${ICON_LOCK}</button></div>`;
-const txRow = (x, sub) => `<div class="tx"><div class="mid"><div class="t">${esc(x.text.split(' | ')[0] || 'Verrichting')}</div>
-  <div class="s">${esc(sub)}</div></div><div class="amt">${signed(x.cents)}</div></div>`;
+  ${back ? '' : `<button class="iconbtn" data-go="set" aria-label="${T.settings}">${ICON_SET}</button>`}
+  <button class="iconbtn" data-lock aria-label="${T.lockBtn}">${ICON_LOCK}</button></div>`;
+const txRow = (x, sub, cur) => `<div class="tx"><div class="mid"><div class="t">${esc(x.text.split(' | ')[0] || T.tx)}</div>
+  <div class="s">${esc(sub)}</div></div><div class="amt">${signed(x.cents, cur)}</div></div>`;
 
 function homePage() {
   const ids = Object.keys(store.accounts), t = S.total(store);
   const accs = ids.map(id => {
     const a = store.accounts[id], e = S.estimate(a);
     return `<button class="acc" data-acc="${esc(id)}"><span class="av">${esc((a.name.trim()[0] || '?').toUpperCase())}</span>
-      <span class="mid"><div class="t">${esc(a.name)}</div><div class="s">${esc(mask(id) || (e ? 't.e.m. ' + day(e.asOf) : ''))}</div></span>
-      ${e ? `<span class="amt">${eur(e.cents)}</span>` : '<span class="need">Startsaldo nodig</span>'}</button>`;
+      <span class="mid"><div class="t">${esc(a.name)}</div><div class="s">${esc(mask(id) || (e ? T.upto(day(e.asOf)) : ''))}</div></span>
+      ${e ? `<span class="amt">${eur(e.cents, a.cur)}</span>` : `<span class="need">${esc(T.needStart)}</span>`}</button>`;
   }).join('');
-  const recent = ids.flatMap(id => Object.values(store.accounts[id].txs).map(x => ({ ...x, acc: store.accounts[id].name }))).sort(byDate).slice(0, 12);
+  const recent = ids.flatMap(id => Object.values(store.accounts[id].txs).map(x => ({ ...x, acc: store.accounts[id].name, cur: store.accounts[id].cur }))).sort(byDate).slice(0, 12);
   return `<div class="band">${topBar(false)}
-    <div class="label">Totaal geschat saldo</div>
-    <div class="big">${t ? eur(t.cents) : '€ —'}</div>
-    <div class="asof">${t ? 'Bijgewerkt t.e.m. ' + esc(day(t.asOf, LONG)) : ids.length ? 'Stel een startsaldo in' : 'Importeer je eerste CSV'}</div>
-    ${t && t.missing ? `<span class="pill">${t.missing} rekening${t.missing > 1 ? 'en' : ''} zonder startsaldo niet meegeteld</span>` : ''}
+    <div class="label">${esc(T.total)}</div>
+    <div class="big">${t ? Object.entries(t.sums).map(([c, v]) => eur(v, c)).join('<br>') : noBal()}</div>
+    <div class="asof">${esc(t ? T.updated(day(t.asOf, LONG)) : ids.length ? T.setStart : T.firstCsv)}</div>
+    ${t && t.missing ? `<span class="pill">${esc(T.missing(t.missing))}</span>` : ''}
   </div><main>
-    <div class="card"><h2>Mijn rekeningen</h2>${accs || '<div class="empty">Nog geen rekeningen.<br>Exporteer thuis een CSV uit je bank-app en importeer die hier.</div>'}</div>
-    ${recent.length ? `<div class="card"><h2>Recente verrichtingen</h2>${recent.map(x => txRow(x, `${x.acc} · ${day(x.date)}`)).join('')}</div>` : ''}
-    <div class="note">Geschat saldo: alles tot je laatste import. BankOnMe heeft geen verbinding met je bank.</div>
+    <div class="card"><h2>${esc(T.mine)}</h2>${accs || `<div class="empty">${T.none}</div>`}</div>
+    ${recent.length ? `<div class="card"><h2>${esc(T.recent)}</h2>${recent.map(x => txRow(x, `${x.acc} · ${day(x.date)}`, x.cur)).join('')}</div>` : ''}
+    <div class="note">${esc(T.note)}</div>
   </main>`;
 }
 
@@ -83,21 +98,22 @@ function accountPage(id) {
   let last = '', rows = '';
   for (const x of Object.values(a.txs).sort(byDate)) {
     if (x.date !== last) { rows += `<div class="day">${esc(day(x.date, { ...LONG, year: 'numeric' }))}</div>`; last = x.date; }
-    rows += txRow(x, x.text.split(' | ').slice(1).join(' · '));
+    rows += txRow(x, x.text.split(' | ').slice(1).join(' · '), a.cur);
   }
   return `<div class="band">${topBar(true)}
     <div class="label">${esc(a.name)}${mask(id) ? ' · ' + esc(mask(id)) : ''}</div>
-    <div class="big">${e ? eur(e.cents) : '€ —'}</div>
-    <div class="asof">${e ? `Geschat t.e.m. ${esc(day(e.asOf, LONG))} · basis ${esc(S.euro(a.anchor.cents))} op ${esc(day(a.anchor.date))}` : 'Nog geen startsaldo'}</div>
-    <div class="chips"><button class="chip" data-act="start">Startsaldo</button><button class="chip" data-act="name">Naam wijzigen</button>
-      <button class="chip" data-act="del">Verwijderen</button></div>
-  </div><main><div class="card">${rows || '<div class="empty">Geen verrichtingen</div>'}</div></main>`;
+    <div class="big">${e ? eur(e.cents, a.cur) : noBal(a.cur)}</div>
+    <div class="asof">${esc(e ? T.estUpto(day(e.asOf, LONG), money(a.anchor.cents, a.cur), day(a.anchor.date)) : T.noStart)}</div>
+    <div class="chips"><button class="chip" data-act="start">${esc(T.start)}</button><button class="chip" data-act="name">${esc(T.rename)}</button>
+      <button class="chip" data-act="del">${esc(T.del)}</button></div>
+  </div><main><div class="card">${rows || `<div class="empty">${esc(T.noTx)}</div>`}</div></main>`;
 }
 
 function setPage() {
-  return `<div class="band">${topBar(true)}<div class="label">Instellingen</div></div><main><div class="card">
-    <button class="acc" data-act="pin"><span class="mid"><div class="t">Code wijzigen</div>
-      <div class="s">${localStorage.getItem(KEY + '.pin') ? 'Je eigen code is ingesteld' : 'Nu de standaardcode 1111'}</div></span></button></div></main>`;
+  return `<div class="band">${topBar(true)}<div class="label">${esc(T.settings)}</div></div><main><div class="card">
+    <button class="acc" data-act="pin"><span class="mid"><div class="t">${esc(T.changeCode)}</div>
+      <div class="s">${esc(localStorage.getItem(KEY + '.pin') ? T.ownCode : T.defaultCode)}</div></span></button>
+    <button class="acc" data-act="lang"><span class="mid"><div class="t">${esc(T.language)}</div><div class="s">${esc(T.name)}</div></span></button></div></main>`;
 }
 
 function render() {
@@ -113,6 +129,7 @@ $('#app').addEventListener('click', async e => {
   else if (b.dataset.go) { view = { page: b.dataset.go }; render(); scrollTo(0, 0); }
   else if ('lock' in b.dataset) lock();
   else if (b.dataset.act === 'pin') { await askPin(); render(); }
+  else if (b.dataset.act === 'lang') { await askLang(); render(); }
   else if (b.dataset.act === 'start') { await askStart(view.id); render(); }
   else if (b.dataset.act === 'name') { await askName(view.id, false); render(); }
   else if (b.dataset.act === 'del' && await confirmDelete(view.id)) { delete store.accounts[view.id]; save(); render(); }
@@ -149,50 +166,54 @@ $('#veil').addEventListener('click', e => { if (e.target.id === 'veil' && sheetD
 
 async function askStart(id) {
   const a = store.accounts[id];
-  const r = await sheet(`<h3>Startsaldo ${esc(a.name)}</h3>
-    <p>Lees thuis het geboekte saldo af in je bank-app (niet het beschikbare saldo). BankOnMe telt alles wat daarna geboekt wordt erbij.</p>
-    <label>Saldo in euro</label><input type="text" name="amt" inputmode="decimal" placeholder="1.234,56" autocomplete="off">
-    <label>Op het einde van</label><input type="date" name="date" value="${today()}">`,
-  [{ label: 'Later', value: 0 }, { label: 'Opslaan', value: 1, cls: 'main',
-    check: f => (Number.isNaN(S.parseTyped(f.amt)) ? 'Vul een bedrag in, bv. 1234,56' : !S.parseDate(f.date) ? 'Kies een datum' : null) }]);
+  const ex = new Intl.NumberFormat(LOC, { minimumFractionDigits: 2 }).format(1234.56);
+  const r = await sheet(`<h3>${esc(T.startTitle(a.name))}</h3><p>${esc(T.startHelp)}</p>
+    <label>${esc(T.amount)}</label><input type="text" name="amt" inputmode="decimal" placeholder="${esc(ex)}" autocomplete="off">
+    <label>${esc(T.endOf)}</label><input type="date" name="date" value="${today()}">`,
+  [{ label: T.later, value: 0 }, { label: T.save, value: 1, cls: 'main',
+    check: f => (Number.isNaN(S.parseTyped(f.amt)) ? T.needAmount(ex) : !S.parseDate(f.date) ? T.needDate : null) }]);
   if (r && r.value) { S.setStart(a, S.parseTyped(r.form.amt), S.parseDate(r.form.date)); save(); }
 }
 
 async function askPin() {
-  const code = (name, label) => `<label>${label}</label><input type="password" name="${name}" inputmode="numeric" maxlength="4" autocomplete="off">`;
-  const r = await sheet(`<h3>Code wijzigen</h3>
-    <p>Kies 4 cijfers. Gebruik nooit de code van je bankkaart of bank-app: deze code mag iedereen zien. Vergeet je ze, dan opent de app pas weer na het wissen van haar gegevens in de Android-instellingen.</p>
-    ${code('old', 'Huidige code')}${code('new', 'Nieuwe code')}${code('again', 'Nieuwe code nog eens')}`,
-  [{ label: 'Annuleren', value: 0 }, { label: 'Opslaan', value: 1, cls: 'main',
-    check: f => (f.old !== pin() ? 'De huidige code klopt niet' : !/^\d{4}$/.test(f.new) ? 'De nieuwe code moet 4 cijfers zijn'
-      : f.new !== f.again ? 'De nieuwe codes zijn niet gelijk' : null) }]);
-  if (r && r.value) { localStorage.setItem(KEY + '.pin', r.form.new); toast('Code gewijzigd'); }
+  const code = (name, label) => `<label>${esc(label)}</label><input type="password" name="${name}" inputmode="numeric" maxlength="4" autocomplete="off">`;
+  const r = await sheet(`<h3>${esc(T.changeCode)}</h3><p>${esc(T.codeHelp)}</p>
+    ${code('old', T.curCode)}${code('new', T.newCode)}${code('again', T.newCode2)}`,
+  [{ label: T.cancel, value: 0 }, { label: T.save, value: 1, cls: 'main',
+    check: f => (f.old !== pin() ? T.badCur : !/^\d{4}$/.test(f.new) ? T.four : f.new !== f.again ? T.differ : null) }]);
+  if (r && r.value) { localStorage.setItem(KEY + '.pin', r.form.new); toast(T.codeChanged); }
+}
+
+async function askLang() {
+  const r = await sheet(`<h3>${esc(T.language)}</h3>${Object.keys(I18N).map(l =>
+    `<label class="opt"><input type="radio" name="lang" value="${l}"${I18N[l] === T ? ' checked' : ''}>${esc(I18N[l].name)}</label>`).join('')}`,
+  [{ label: T.cancel, value: 0 }, { label: T.save, value: 1, cls: 'main' }]);
+  if (r && r.value) { localStorage.setItem(KEY + '.lang', r.form.lang); setLang(r.form.lang); }
 }
 
 async function askName(id, isNew) {
   const a = store.accounts[id];
-  const r = await sheet(`<h3>${isNew ? 'Nieuwe rekening' : 'Naam wijzigen'}</h3>${isNew ? `<p>${esc(mask(id) || id)}: geef ze een naam, bv. je bank.</p>` : ''}
-    <label>Naam</label><input type="text" name="name" value="${esc(a.name)}" maxlength="30" autocomplete="off">`,
-  [{ label: 'Opslaan', value: 1, cls: 'main', check: f => (f.name.trim() ? null : 'Vul een naam in') }]);
+  const r = await sheet(`<h3>${esc(isNew ? T.newAcc : T.rename)}</h3>${isNew ? `<p>${esc(T.nameIt(mask(id) || id))}</p>` : ''}
+    <label>${esc(T.nameLbl)}</label><input type="text" name="name" value="${esc(a.name)}" maxlength="30" autocomplete="off">`,
+  [{ label: T.save, value: 1, cls: 'main', check: f => (f.name.trim() ? null : T.needName) }]);
   if (r) { a.name = r.form.name.trim(); save(); }
 }
 
-async function pickAccount(fileName) {
-  const ids = Object.keys(store.accounts);
-  const r = await sheet(`<h3>Welke rekening?</h3><p>${esc(fileName)} vermeldt geen rekeningnummer.</p>
+async function pickAccount(fileName, cur) {
+  const ids = Object.keys(store.accounts).filter(id => S.currency(store.accounts[id]) === cur); // a pound file never goes into a euro account
+  const r = await sheet(`<h3>${esc(T.which)}</h3><p>${esc(T.noAccNr(fileName))}</p>
     ${ids.map((id, i) => `<label class="opt"><input type="radio" name="acc" value="${esc(id)}"${i ? '' : ' checked'}>${esc(store.accounts[id].name)}</label>`).join('')}
-    <label class="opt"><input type="radio" name="acc" value=""${ids.length ? '' : ' checked'}>Nieuwe rekening</label>
-    <input type="text" name="name" placeholder="Naam nieuwe rekening" autocomplete="off">`,
-  [{ label: 'Overslaan', value: 0 }, { label: 'Importeren', value: 1, cls: 'main',
-    check: f => (f.acc || f.name.trim() ? null : 'Vul een naam in voor de nieuwe rekening') }]);
+    <label class="opt"><input type="radio" name="acc" value=""${ids.length ? '' : ' checked'}>${esc(T.newAcc)}</label>
+    <input type="text" name="name" placeholder="${esc(T.newAccName)}" autocomplete="off">`,
+  [{ label: T.skip, value: 0 }, { label: T.import, value: 1, cls: 'main',
+    check: f => (f.acc || f.name.trim() ? null : T.needNewName) }]);
   if (!r || !r.value) return null;
   return r.form.acc ? { id: r.form.acc } : { id: 'r' + Date.now(), name: r.form.name.trim() };
 }
 
 async function confirmDelete(id) {
-  const r = await sheet(`<h3>${esc(store.accounts[id].name)} verwijderen?</h3>
-    <p>Alle verrichtingen en het startsaldo van deze rekening worden van deze telefoon gewist.</p>`,
-  [{ label: 'Annuleren', value: 0 }, { label: 'Verwijderen', value: 1, cls: 'danger' }]);
+  const r = await sheet(`<h3>${esc(T.delTitle(store.accounts[id].name))}</h3><p>${esc(T.delHelp)}</p>`,
+  [{ label: T.cancel, value: 0 }, { label: T.del, value: 1, cls: 'danger' }]);
   return !!(r && r.value);
 }
 
@@ -208,19 +229,20 @@ async function importFiles(files) {
   for (const file of files) {
     let f;
     try { f = S.parse(S.decode(new Uint8Array(await file.arrayBuffer()))); } catch (err) {
-      await sheet(`<h3>${esc(file.name)} niet ingelezen</h3><p>${esc(err.message)}</p>`, [{ label: 'OK', value: 1, cls: 'main' }]);
+      const say = T['err_' + err.code]; // core errors carry a code + args; anything else shows its own message
+      await sheet(`<h3>${esc(T.notRead(file.name))}</h3><p>${esc(say ? say(...err.args) : err.message)}</p>`, [{ label: 'OK', value: 1, cls: 'main' }]);
       continue;
     }
-    if (!f.parts.length) msgs.push(`${file.name}: geen verrichtingen`);
+    if (!f.parts.length) msgs.push(T.noLines(file.name));
     for (const part of f.parts) {
-      let id = part.account, name;
-      if (!id) { const r = await pickAccount(file.name); if (!r) continue; ({ id, name } = r); }
-      const isNew = !store.accounts[id], n = S.add(store, part, id, name);
+      let id = S.idFor(store, part.account, part.cur), name;
+      if (!id) { const r = await pickAccount(file.name, part.cur); if (!r) continue; ({ id, name } = r); }
+      const isNew = !store.accounts[id], n = S.add(store, part, id, name || accLabel(id));
       save();
       if ($('#lock').hidden) render(); // the page behind the next question shows the new account
       if (isNew && !name) await askName(id, true);
       if (!store.accounts[id].anchor) await askStart(id);
-      msgs.push(`${store.accounts[id].name}: ${n} nieuw`);
+      msgs.push(T.added(store.accounts[id].name, n));
     }
   }
   if ($('#lock').hidden) { view = { page: 'home' }; render(); }
