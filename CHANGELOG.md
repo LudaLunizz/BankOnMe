@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1 (2026-12-20)
+
+- The pound shows as £ in every language. French showed "£GB" and Spanish "GBP" (#10).
+
 ## 0.3.0 (2026-12-20)
 
 - Older layouts: the DKB export from before 2023 (account read from the line above the header), N26's 2019-21 English and German exports and Nationwide's card export now show the other party as the title (#8).

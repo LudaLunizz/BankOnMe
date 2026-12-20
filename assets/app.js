@@ -12,7 +12,7 @@ function setLang(l) {
   const phone = navigator.language || '';
   T = I18N[l]; LOC = phone.startsWith(l) ? phone : l;
   const nf = {};
-  money = (c, cur = 'EUR') => (nf[cur] || (nf[cur] = new Intl.NumberFormat(LOC, { style: 'currency', currency: cur }))).format(c / 100);
+  money = (c, cur = 'EUR') => (nf[cur] || (nf[cur] = new Intl.NumberFormat(LOC, { style: 'currency', currency: cur, currencyDisplay: 'narrowSymbol' }))).format(c / 100);
   document.documentElement.lang = l;
   document.querySelectorAll('[data-t]').forEach(e => (e.textContent = T[e.dataset.t]));
   document.querySelectorAll('[data-ta]').forEach(e => e.setAttribute('aria-label', T[e.dataset.ta]));
