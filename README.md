@@ -4,9 +4,11 @@ Android app that shows an estimated balance of all your bank accounts without lo
 
 The app opens with the code **1111**. That is on purpose: it is a decoy anyone may see or film. The app holds no bank login, only the estimate you imported. You can change the code in the settings (the sliders icon at the top). Never use a real bank code there.
 
-## What's new in 0.2.0
+## What's new in 0.3.0
 
-- Change the code: tap the sliders icon at the top of the home screen, then **Code wijzigen**. Enter your current code, then the new 4-digit code twice. 1111 stays the default.
+- In Dutch, English, French, German and Spanish. The app follows the phone's language; pick another under settings, **Language**.
+- Reads the CSV exports of banks in Germany, Austria, France, Spain, the UK and Ireland, plus Wise, and some older layouts (list below).
+- Pound support: UK accounts show in pound, and the total shows one amount per currency. Pounds and euros are never added together.
 
 Older releases: see [CHANGELOG.md](CHANGELOG.md).
 
@@ -28,10 +30,10 @@ Older releases: see [CHANGELOG.md](CHANGELOG.md).
 
 ## Install
 
-1. On your phone, download `BankOnMe-0.2.0.apk` from the [latest release](https://github.com/LudaLunizz/BankOnMe/releases/latest) and open it. Android asks you to allow installs from your browser or file manager.
+1. On your phone, download `BankOnMe-0.3.0.apk` from the [latest release](https://github.com/LudaLunizz/BankOnMe/releases/latest) and open it. Android asks you to allow installs from your browser or file manager.
 2. Optional check: compare the file with `SHA256SUMS` in the release. The APK is signed with a certificate whose SHA-256 is
    `11496498ba8d6c8370ce2fff4df03e0a743a15ae6b86f3cf91faff43325e7057`
-   (`apksigner verify --print-certs BankOnMe-0.2.0.apk`).
+   (`apksigner verify --print-certs BankOnMe-0.3.0.apk`).
 
 ## Use
 
