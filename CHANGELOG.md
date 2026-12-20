@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Older layouts: the DKB export from before 2023 (account read from the line above the header), N26's 2019-21 English and German exports and Nationwide's card export now show the other party as the title.
 - The app speaks Dutch, English, French, German and Spanish. It follows the phone's language; settings has a **Language** choice. Dates and amounts use the phone's region.
 - Reads the CSV exports of banks in Germany, Austria, France, Spain, the UK and Ireland, plus Wise (list in the README). New: two-digit years (18.12.26), dates like "18 Dec 2026", month/day files, an empty amount that falls back to debit/credit columns.
 - Pound support: each account keeps the currency its file shows (a currency column, "Amount (GBP)", "£" or a UK sort code; euro otherwise). The total shows one line per currency, and a pound file is never put into a euro account. A Revolut pocket with the same name in another currency gets its own account ("Current GBP").

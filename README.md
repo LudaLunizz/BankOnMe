@@ -18,8 +18,9 @@ Older releases: see [CHANGELOG.md](CHANGELOG.md).
   - France: Société Générale, La Banque Postale, BoursoBank, Crédit Mutuel, BNP Paribas. Spain: imagin.
   - UK: Barclays, Lloyds, NatWest / RBS, Monzo, Starling, Nationwide. Ireland: AIB, Bank of Ireland.
   - Revolut and Wise.
+  - Older layouts too: the DKB export from before 2023, N26's 2019-21 English and German exports, Nationwide's card export.
 
-  Other banks work if their columns have the usual names. Not supported: banks that export only Excel (most Spanish banks), Raiffeisen Austria (no header line), old Volksbank files. Each account keeps its own currency: UK accounts show in pound, the rest in euro (or the currency the file names), and the total shows one amount per currency. Pounds and euros are never added together.
+  Other banks work if their columns have the usual names. Not supported: banks that export only Excel (most Spanish banks), Raiffeisen Austria (no header line), old Volksbank files, the old Postbank export (it holds the next 14 days' planned lines). Each account keeps its own currency: UK accounts show in pound, the rest in euro (or the currency the file names), and the total shows one amount per currency. Pounds and euros are never added together.
 - Balance: taken from the file's balance column (Crelan, KBC, Revolut), or from a start balance you enter once (Argenta, Belfius, BNP, ING). Every line booked after it is added. Overlapping exports are merged. Refused, reverted and pending lines are skipped.
 - In Dutch, English, French, German and Spanish. It follows the phone's language; pick another under settings, **Language**.
 - A 4-digit code you can change in the settings (current code first, then the new code twice). If you forget it, the only way back in is to clear the app's data in Android's settings, which also deletes the imported data.

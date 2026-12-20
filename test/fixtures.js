@@ -73,6 +73,17 @@ TRANSFER,Savings,2026-12-18 12:00:00,2026-12-18 12:00:01,To pocket,20.00,0.00,EU
 "17.12.26";"17.12.26";"Gebucht";"Arbeitgeber";"Test Person";"Lohn";"Eingang";"DE10100000000000000096";"2.000,00";"";"";""
 `,
   // ING (DE): many lines above the header (IBAN among them), Saldo after each line.
+  // DKB (before 2023): own IBAN above the header next to the account name, trailing ";", Windows-1252.
+  dkbold: `"Kontonummer:";"DE10100000000000000007 / Girokonto";
+
+"Von:";"01.12.2026";
+"Bis:";"19.12.2026";
+"Kontostand vom 19.12.2026:";"1.000,00 EUR";
+
+"Buchungstag";"Wertstellung";"Buchungstext";"Auftraggeber / Begünstigter";"Verwendungszweck";"Kontonummer";"BLZ";"Betrag (EUR)";"Gläubiger-ID";"Mandatsreferenz";"Kundenreferenz";
+"18.12.2026";"18.12.2026";"Lastschrift";"Supermarkt";"Einkauf";"DE10100000000000000095";"";"-27,35";"";"";"";
+"17.12.2026";"17.12.2026";"Gutschrift";"Arbeitgeber";"Lohn";"DE10100000000000000096";"";"2.000,00";"";"";"";
+`,
   ingde: `Umsatzanzeige;Datei erstellt am: 19.12.2026 08:00
 
 IBAN;DE10 1000 0000 0000 0000 03
@@ -97,6 +108,16 @@ Buchung;Valuta;Auftraggeber/Empfänger;Buchungstext;Verwendungszweck;Saldo;Währ
 2026-12-17,2026-12-17,,,Space Transfer,,"Savings",50.0,,,
 `,
   // Commerzbank (DE): own IBAN in "IBAN Auftraggeberkonto".
+  // N26 (2019-21, English): Payee is the other party, "Account number" theirs too.
+  n26old: `"Date","Payee","Account number","Transaction type","Payment reference","Category","Amount (EUR)","Amount (Foreign Currency)","Type Foreign Currency","Exchange Rate"
+"2026-12-18","Cafe Test","","MasterCard Payment","Coffee","Food & Groceries","-4.5","","",""
+"2026-12-17","Test Person","DE10100000000000000097","Income","Rent share","Income","300.0","","",""
+`,
+  // N26 (German): Empfänger is the other party.
+  n26de: `Datum,Empfänger,Kontonummer,Transaktionstyp,Verwendungszweck,Kategorie,Betrag (EUR),Betrag (Fremdwährung),Fremdwährung,Wechselkurs
+2026-12-18,Cafe Test,,MasterCard Zahlung,Kaffee,Essen,-4.5,,,
+2026-12-17,Test Person,DE10100000000000000097,Gutschrift,Miete,Einnahmen,300.0,,,
+`,
   commerzbank: `Buchungstag;Wertstellung;Umsatzart;Buchungstext;Betrag;Währung;Auftraggeberkonto;Bankleitzahl Auftraggeberkonto;IBAN Auftraggeberkonto;Kategorie
 18.12.2026;18.12.2026;Lastschrift;Versicherung Dezember;-32,10;EUR;123456700;20040000;DE10100000000000000004;Versicherungen
 17.12.2026;17.12.2026;Gutschrift;Erstattung;12,00;EUR;123456700;20040000;DE10100000000000000004;Sonstiges
@@ -196,6 +217,11 @@ tx_0002,18/12/2026,12:30:00,Card payment,Bakery,,Eating out,-4.25,GBP,-4.25,GBP,
 "17 Dec 2026","Bank credit TEST PERSON","TEST PERSON","","£1,000.00","£1,000.00"
 `,
   // AIB (IE): spaces after the commas in the header, Debit/Credit Amount, Posted Account.
+  // Nationwide (UK) card export: no balance, the shop in Transactions.
+  nationwidecard: `"Date","Transactions","Location","Paid out","Paid in"
+"18 Dec 2026","CORNER SHOP","LONDON","£5.44",""
+"17 Dec 2026","REFUND","ONLINE","","£10.00"
+`,
   aib: `Posted Account, Posted Transactions Date, Description1, Description2, Description3, Debit Amount, Credit Amount,Balance,Posted Currency,Transaction Type,Local Currency Amount,Local Currency
 "123456-12345678",18/12/2026,"VDP-TESCO",,,23.10,,476.90,EUR,Debit,23.10,EUR
 "123456-12345678",17/12/2026,"TEST PERSON","GIFT",,,500.00,500.00,EUR,Credit,500.00,EUR

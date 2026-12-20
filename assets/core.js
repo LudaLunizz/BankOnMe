@@ -5,7 +5,8 @@
 // Header names per role, unaccented, lower case, no trailing ":" or currency like "(EUR)", best first. Checked against made-up files
 // in the layouts of: BE KBC, Belfius, BNP Paribas Fortis, ING, Argenta, Crelan; NL ING; DE Sparkasse, DKB, ING, N26, Commerzbank,
 // Deutsche Bank/Postbank, Volksbank; AT Erste/George; FR Société Générale, La Banque Postale, BoursoBank, Crédit Mutuel, BNP Paribas;
-// ES imagin; UK Barclays, Lloyds, NatWest/RBS, Monzo, Starling, Nationwide; IE AIB, Bank of Ireland; Revolut, Wise.
+// ES imagin; UK Barclays, Lloyds, NatWest/RBS, Monzo, Starling, Nationwide; IE AIB, Bank of Ireland; Revolut, Wise. Also the older
+// DKB export, N26's 2019-21 English and German exports and Nationwide's card export.
 // Any bank whose header uses these words works the same way.
 // Not here on purpose: a bare "iban" or "account number" (DKB, N26 and Volksbank use them for the other party), "reference" as an
 // id (Starling's is the payment text, so it is not unique), "umsatz" (old Volksbank files: unsigned amounts with an unnamed S/H column).
@@ -32,8 +33,8 @@ const NAMES = {
   text: ['naam tegenpartij', 'naam van de tegenpartij', 'naam v/d tegenpartij', 'naam tegenpartij bevat', 'tegenpartij', 'naam / omschrijving',
     'nom de la contrepartie', 'zahlungsempfanger*in', 'beguenstigter/zahlungspflichtiger', 'begunstigter / auftraggeber',
     'auftraggeber / begunstigter', 'auftraggeber/empfanger', 'name zahlungsbeteiligter', 'zahlungspflichtige*r', 'partnername', 'partner name',
-    'counter party', 'name', 'omschrijving', 'beschrijving', 'description', 'transactie', 'type verrichting', 'mededeling', 'mededeling 1',
-    'mededeling 2', 'mededelingen', 'vrije mededeling', 'communication', 'communications', 'transaction', 'bericht', 'details',
+    'counter party', 'payee', 'empfanger', 'name', 'omschrijving', 'beschrijving', 'description', 'transactie', 'type verrichting', 'mededeling', 'mededeling 1',
+    'mededeling 2', 'mededelingen', 'vrije mededeling', 'communication', 'communications', 'transaction', 'transactions', 'bericht', 'details',
     'verwendungszweck', 'buchungstext', 'buchungs-details', 'zahlungsreferenz', 'libelle', 'libelle operation', "detail de l'ecriture",
     'label', 'concepto', 'descripcion', 'transaction description', 'description1', 'description2', 'description3', 'memo',
     'payment reference', 'reference', 'mas datos'],
@@ -115,8 +116,9 @@ function parse(text) {
   if (!head) throw fail('cols', [first], 'No date and amount columns found. First line: ' + first);
   const { col } = head, body = rows.slice(head.r + 1);
   const cell = (row, i) => (i === undefined ? '' : (row[i] || '').trim());
-  // Argenta puts the account on a line above the header ("Nr v/d rekening :;BE.."): use the first IBAN there.
-  const above = rows.slice(0, head.r).flat().map(c => c.replace(/\s/g, '').toUpperCase()).find(c => IBAN.test(c)) || null;
+  // Argenta and old DKB files put the account on a line above the header ("Nr v/d rekening :;BE..", "DE.. / Girokonto"): use the
+  // first IBAN there.
+  const above = rows.slice(0, head.r).flat().map(c => c.split('/')[0].replace(/\s/g, '').toUpperCase()).find(c => IBAN.test(c)) || null;
   const money = body.flatMap(row => ['amount', 'balance', 'credit', 'debit', 'fee'].map(k => cell(row, col[k]))).filter(Boolean);
   const comma = money.some(v => /,\d{1,2}\D*$/.test(v)) || (head.delim === ';' && !money.some(v => /\.\d{1,2}\D*$/.test(v)));
   const num = (row, k, line) => {

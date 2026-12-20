@@ -91,8 +91,11 @@ assert.throws(() => S.parse('foo;bar\n1;2\n'), { code: 'cols', args: ['foo;bar']
 const WORLD = [
   ['sparkasse', [['DE10100000000000000001', 2, null]], ['2026-12-18', -4590], 'STADTWERKE'],
   ['dkb', [['DE10100000000000000002', 2, null]], ['2026-12-18', -2735], 'Supermarkt'],
+  ['dkbold', [['DE10100000000000000007', 2, null]], ['2026-12-18', -2735], 'Supermarkt'],
   ['ingde', [['DE10100000000000000003', 2, 118040]], ['2026-12-18', -1960], 'REWE'],
   ['n26', [['Main Account', 2, null], ['Savings', 1, null]], ['2026-12-18', -450], 'Cafe Test'],
+  ['n26old', [[null, 2, null]], ['2026-12-18', -450], 'Cafe Test'],
+  ['n26de', [[null, 2, null]], ['2026-12-18', -450], 'Cafe Test'],
   ['commerzbank', [['DE10100000000000000004', 2, null]], ['2026-12-18', -3210], 'Versicherung Dezember'],
   ['deutschebank', [[null, 2, null]], ['2026-12-18', -6000], 'TANKSTELLE'],
   ['volksbank', [['DE10100000000000000006', 2, 78080]], ['2026-12-18', -1920], 'Apotheke'],
@@ -109,6 +112,7 @@ const WORLD = [
   ['monzo', [[null, 2, 9575]], ['2026-12-17', 10000], 'Test Person'],
   ['starling', [[null, 2, 24690]], ['2026-12-17', 25000], 'Test Person'],
   ['nationwide', [[null, 2, 99456]], ['2026-12-18', -544], 'CORNER SHOP'],
+  ['nationwidecard', [[null, 2, null]], ['2026-12-18', -544], 'CORNER SHOP'],
   ['aib', [['123456-12345678', 2, 47690]], ['2026-12-18', -2310], 'VDP-TESCO'],
   ['boi', [[null, 3, 119550]], ['2026-12-17', 200000], 'SALARY'],
   ['wise', [[null, 2, 9250]], ['2026-12-18', -750], 'Card transaction of 7.50 EUR issued by Museum'],
@@ -128,7 +132,7 @@ S.add(st, one(FIX.starling), 'starling');
 assert.equal(S.add(st, one('Date,Counter Party,Reference,Type,Amount (GBP),Balance (GBP)\n19/12/2026,Coffee Place,Coffee,CONTACTLESS,-3.10,243.80\n'), 'starling'), 1);
 // Currency: the UK files read as pound (from a currency column, "(GBP)", "£" or a sort code), every other layout as euro.
 assert.deepEqual(Object.keys(FIX).filter(k => S.parse(FIX[k]).parts.some(q => q.cur !== 'EUR')),
-  ['barclays', 'lloyds', 'natwest', 'monzo', 'starling', 'nationwide']);
+  ['barclays', 'lloyds', 'natwest', 'monzo', 'starling', 'nationwide', 'nationwidecard']);
 // Pounds and euros are summed apart; a pound file never lands in a euro account; Revolut's "Current" in GBP gets its own account.
 st = S.empty();
 S.add(st, one(FIX.argenta)); S.setStart(st.accounts.BE11973125936548, 100000, '2026-12-17');
