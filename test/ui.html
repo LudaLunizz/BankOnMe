@@ -1,6 +1,6 @@
 <!doctype html>
 <meta charset="utf-8">
-<!-- Drives assets/index.html in an iframe (phone size). #a = full flow, prints PASS/FAIL in #out; #lock #start #home #acc #set #gbp stop at a screen for a screenshot. -->
+<!-- Drives assets/index.html in an iframe (phone size). #a = full flow, prints PASS/FAIL in #out; #lock #start #home #acc #hand #set #gbp stop at a screen for a screenshot. -->
 <style>html, body { margin: 0; background: #000; } iframe { border: 0; width: 412px; height: 915px; display: block; } #out { position: absolute; left: -9999px; }</style>
 <script>localStorage.setItem('bankonme.lang', 'nl'); // the checks below read Dutch texts; English is checked at the end</script>
 <iframe id="f" src="../assets/index.html"></iframe>
@@ -100,11 +100,27 @@ async function run() {
   await unlock();
   check(sp($('.big').textContent) === '€ 1.397,87' && $$('.acc').length === 3, 'data lost after restart');
 
+  // an account by hand, no CSV: name and balance are needed, the balance counts in the total
+  $('#handbtn').click();
+  await until(() => h3() === 'Rekening met de hand toevoegen', 'hand sheet');
+  btn('Opslaan');
+  check($('#sheet .err').textContent === 'Vul een naam in', 'hand account without name accepted');
+  fill('name', 'Spaar'); btn('Opslaan');
+  check(/^Vul een bedrag in/.test($('#sheet .err').textContent), 'hand account without amount accepted');
+  fill('amt', '2.500,50');
+  if (phase === 'hand') return;
+  btn('Opslaan');
+  await until(() => $$('.acc').length === 4, 'hand account added');
+  check(sp($('.big').textContent) === '€ 3.898,37', 'total with hand account: ' + sp($('.big').textContent));
+
   // delete an account
-  $$('.acc').find(b => b.textContent.includes('Contant')).click();
-  $$('.chip').find(b => b.textContent === 'Verwijderen').click();
-  await until(() => h3() === 'Contant verwijderen?', 'delete sheet');
-  btn('Verwijderen');
+  for (const n of ['Contant', 'Spaar']) {
+    $$('.acc').find(b => b.textContent.includes(n)).click();
+    $$('.chip').find(b => b.textContent === 'Verwijderen').click();
+    await until(() => h3() === n + ' verwijderen?', 'delete sheet');
+    btn('Verwijderen');
+    await until(() => $$('.acc').length && !$$('.acc .t').some(e => e.textContent === n), n + ' deleted');
+  }
   await until(() => $$('.acc').length === 2, 'account deleted');
 
   // change the code in settings: the old code stops working, the new one opens

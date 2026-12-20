@@ -77,6 +77,9 @@ main { padding: 0 14px 110px; margin-top: -44px; }
 .primary { width: 100%; height: 52px; border-radius: 14px; background: var(--g600); color: #fff; font-weight: 600; font-size: 16px;
   display: flex; align-items: center; justify-content: center; gap: 10px; box-shadow: 0 4px 14px rgba(15,107,75,.3); }
 .primary:active { background: var(--g700); }
+.dock:not([hidden]) { display: flex; gap: 10px; }
+.primary.alt { background: var(--g100); color: var(--g700); box-shadow: none; }
+.primary.alt svg { fill: var(--g700); }
 .primary svg { width: 20px; height: 20px; fill: #fff; }
 
 /* sheet + toast */
@@ -117,6 +120,7 @@ main { padding: 0 14px 110px; margin-top: -44px; }
 <div id="app"></div>
 <div class="dock" id="dock" hidden>
   <button class="primary" id="importbtn"><svg viewBox="0 0 24 24"><path d="M5 20h14v-2H5v2zm7-18-5.5 5.5 1.4 1.4L11 5.8V16h2V5.8l3.1 3.1 1.4-1.4L12 2z"/></svg><span data-t="importCsv">CSV importeren</span></button>
+  <button class="primary alt" id="handbtn"><svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z"/></svg><span data-t="handBtn">Met de hand</span></button>
   <input type="file" id="file" accept=".csv,.txt,text/csv,text/plain,text/comma-separated-values,application/vnd.ms-excel" multiple hidden>
 </div>
 <div id="veil" hidden><div id="sheet"></div></div>
