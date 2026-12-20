@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.3 (2026-12-20)
+
+- **By hand** next to Import CSV: an account with a name, a currency (€ or £) and the balance from your bank app, no CSV needed. Update it with **Start balance**. A later CSV without an account number can still go into it (#15).
+- The start balance form said "Balance in euro" on pound accounts (since 0.3.0); it now says "Balance" (#16).
+
 ## 0.3.2 (2026-12-20)
 
 - After each import the app shows what it read and reminds you to delete the CSV files: they hold all your transactions, readable by anyone or any app with access to your files.
