@@ -21,7 +21,7 @@ Only the latest release (or the latest `main`, while there is no release) gets s
 ## What is in scope
 
 - The Android app (`src/`, `assets/`). It reads only the CSV files you pick in Android's file picker, and keeps accounts, lines and balances in the WebView storage inside its own app folder.
-- The app has no permissions at all (no internet) and no Android backup. Anything that lets it send data off the phone, or read files you did not pick, is in scope.
+- The app has no permissions at all (no internet) and no Android backup or phone-to-phone transfer. Anything that lets it send data off the phone, or read files you did not pick, is in scope.
 - CSV files are untrusted input, so their text is escaped before it is shown. A crafted CSV that runs script in the app, or that destroys data already stored, is in scope.
 - The lock. The app locks when it leaves the screen, and on Android 13+ the recent-apps view gets no screenshot. A way to see balances without entering the code is in scope.
 - `build.sh` and the scripts in `test/`, if they could run code from outside the repository.

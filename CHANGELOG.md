@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.2 (2026-12-20)
+
+- After each import the app shows what it read and reminds you to delete the CSV files: they hold all your transactions, readable by anyone or any app with access to your files.
+- No phone-to-phone transfer of the app's data. On Android 12+ `allowBackup="false"` still let a device-to-device transfer copy it to a new phone; the app now excludes everything from both cloud backup and device transfer.
+
 ## 0.3.1 (2026-12-20)
 
 - The pound shows as £ in every language. French showed "£GB" and Spanish "GBP" (#10).
