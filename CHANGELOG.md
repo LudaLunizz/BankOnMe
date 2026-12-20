@@ -1,11 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 (2026-12-20)
 
-- Older layouts: the DKB export from before 2023 (account read from the line above the header), N26's 2019-21 English and German exports and Nationwide's card export now show the other party as the title.
-- The app speaks Dutch, English, French, German and Spanish. It follows the phone's language; settings has a **Language** choice. Dates and amounts use the phone's region.
-- Reads the CSV exports of banks in Germany, Austria, France, Spain, the UK and Ireland, plus Wise (list in the README). New: two-digit years (18.12.26), dates like "18 Dec 2026", month/day files, an empty amount that falls back to debit/credit columns.
-- Pound support: each account keeps the currency its file shows (a currency column, "Amount (GBP)", "£" or a UK sort code; euro otherwise). The total shows one line per currency, and a pound file is never put into a euro account. A Revolut pocket with the same name in another currency gets its own account ("Current GBP").
+- Older layouts: the DKB export from before 2023 (account read from the line above the header), N26's 2019-21 English and German exports and Nationwide's card export now show the other party as the title (#8).
+- The app speaks Dutch, English, French, German and Spanish. It follows the phone's language; settings has a **Language** choice. Dates and amounts use the phone's region (#4).
+- Reads the CSV exports of banks in Germany, Austria, France, Spain, the UK and Ireland, plus Wise (list in the README). New: two-digit years (18.12.26), dates like "18 Dec 2026", month/day files, an empty amount that falls back to debit/credit columns (#5).
+- Pound support: each account keeps the currency its file shows (a currency column, "Amount (GBP)", "£" or a UK sort code; euro otherwise). The total shows one line per currency, and a pound file is never put into a euro account. A Revolut pocket with the same name in another currency gets its own account ("Current GBP") (#6).
 - A column named only "IBAN" no longer counts as your own account (DKB and others use it for the other party), and a payment reference no longer counts as a unique id.
 - Typed amounts in the English style (1,234.56) are read right; before, the comma was taken as the decimal sign.
 
