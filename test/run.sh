@@ -18,5 +18,5 @@ run() { timeout 60 "$H" --headless --no-sandbox --disable-gpu --user-data-dir="$
 out=$(run a --dump-dom | grep -o '<pre id="out">[^<]*' | cut -d'>' -f2 || true)
 echo "ui: ${out:-NO RESULT}"
 mkdir -p screenshots
-for ph in lock start home acc set; do run "$ph" --screenshot="$PWD/screenshots/$ph.png" --force-device-scale-factor=2 >/dev/null; done
+for ph in lock start home acc set gbp; do run "$ph" --screenshot="$PWD/screenshots/$ph.png" --force-device-scale-factor=2 >/dev/null; done
 [[ $out == PASS* ]]

@@ -1,32 +1,51 @@
 // BankOnMe core: reads bank CSV exports and estimates the balance of every account in them. Runs in the app's WebView and in node (tests).
-// Money is kept in integer cents. Nothing here talks to the network.
+// Money is kept in integer cents, each account in its own currency. Nothing here talks to the network.
 'use strict';
 
-// Header names per role, unaccented, lower case, no trailing ":", best first. NL/FR/EN/DE names; checked layouts: KBC, Belfius,
-// BNP Paribas Fortis, ING (BE + NL), Argenta, Crelan, Revolut. Any bank whose header uses these words works the same way.
+// Header names per role, unaccented, lower case, no trailing ":" or currency like "(EUR)", best first. Checked against made-up files
+// in the layouts of: BE KBC, Belfius, BNP Paribas Fortis, ING, Argenta, Crelan; NL ING; DE Sparkasse, DKB, ING, N26, Commerzbank,
+// Deutsche Bank/Postbank, Volksbank; AT Erste/George; FR Société Générale, La Banque Postale, BoursoBank, Crédit Mutuel, BNP Paribas;
+// ES imagin; UK Barclays, Lloyds, NatWest/RBS, Monzo, Starling, Nationwide; IE AIB, Bank of Ireland; Revolut, Wise.
+// Any bank whose header uses these words works the same way.
+// Not here on purpose: a bare "iban" or "account number" (DKB, N26 and Volksbank use them for the other party), "reference" as an
+// id (Starling's is the payment text, so it is not unique), "umsatz" (old Volksbank files: unsigned amounts with an unnamed S/H column).
 const NAMES = {
-  date: ['boekingsdatum', 'boekdatum', 'uitvoeringsdatum', 'datum', 'valutadatum', 'datum v. verrichting', 'transactiedatum',
-    'verrichtingsdatum', 'datum verrichting', 'date de comptabilisation', "date d'execution", 'date operation', 'date', 'date valeur',
-    'completed date', 'booking date', 'transaction date', 'value date', 'buchungstag', 'buchungsdatum'],
-  amount: ['bedrag', 'bedrag v/d verrichting', 'bedrag (eur)', 'transactiebedrag', 'montant', 'montant (eur)', 'amount', 'betrag', 'betrag (eur)'],
-  credit: ['credit', 'bij', 'credit (eur)', 'haben', 'inkomsten'],
-  debit: ['debet', 'debit', 'af', 'debit (eur)', 'soll', 'uitgaven'],
+  date: ['boekingsdatum', 'boekdatum', 'uitvoeringsdatum', 'datum', 'buchungstag', 'buchungsdatum', 'buchung', 'valutadatum',
+    'datum v. verrichting', 'transactiedatum', 'verrichtingsdatum', 'datum verrichting', 'date de comptabilisation', "date d'execution",
+    "date de l'operation", 'date operation', 'dateop', 'date', 'date valeur', 'completed date', 'booking date', 'transaction date',
+    'posted transactions date', 'value date', 'fecha operacion', 'fecha contable', 'f. operativa', 'fecha', 'fecha valor', 'f. valor'],
+  amount: ['bedrag', 'bedrag v/d verrichting', 'transactiebedrag', 'montant', "montant de l'operation", 'montant operation', 'amount',
+    'betrag', 'importe', 'value'],
+  credit: ['credit', 'bij', 'haben', 'inkomsten', 'credit amount', 'paid in'],
+  debit: ['debet', 'debit', 'af', 'soll', 'uitgaven', 'debit amount', 'paid out'],
   sign: ['af bij', 'af/bij', '+/-', 'debit/credit', 'credit/debit', 'd/c'],
   fee: ['fee'],
-  balance: ['saldo', 'saldo na verrichting', 'saldo na transactie', 'saldo na boeking', 'saldo (eur)', 'solde', 'solde apres operation',
-    'balance', 'kontostand'],
-  account: ['rekeningnummer', 'rekening', 'nr v/d rekening', 'rekening opdrachtgever', 'numero de compte', 'compte', 'account', 'iban', 'product'],
+  balance: ['saldo', 'saldo na verrichting', 'saldo na transactie', 'saldo na boeking', 'saldo nach buchung', 'solde', 'solde apres operation',
+    'balance', 'running balance', 'kontostand'],
+  account: ['rekeningnummer', 'rekening', 'nr v/d rekening', 'rekening opdrachtgever', 'numero de compte', 'compte', 'account',
+    'iban auftragskonto', 'iban auftraggeberkonto', 'auftragskonto', 'eigene iban', 'posted account', 'accountnum', 'account name', 'product'],
   id: ['transactienummer', 'volgnummer', 'nummer van de verrichting', 'referentie', 'ref. v/d verrichting', 'numero de transaction',
-    'numero de sequence', 'reference', 'transaction id'],
-  status: ['status', 'statut', 'state'],
+    'numero de sequence', 'transaction id', 'transferwise id'],
+  status: ['status', 'statut', 'state', 'estado', 'info'],
+  cur: ['munt', 'munteenheid', 'devies', 'valuta rekening', 'currency', 'posted currency', 'devise', 'wahrung', 'waehrung', 'moneda', 'divisa'],
+  // The first one found becomes the line's title, so the other party's name comes first.
   text: ['naam tegenpartij', 'naam van de tegenpartij', 'naam v/d tegenpartij', 'naam tegenpartij bevat', 'tegenpartij', 'naam / omschrijving',
-    'nom de la contrepartie', 'omschrijving', 'beschrijving', 'description', 'transactie', 'type verrichting', 'mededeling', 'mededeling 1',
-    'mededeling 2', 'mededelingen', 'vrije mededeling', 'communication', 'communications', 'transaction', 'bericht', 'details', 'verwendungszweck'],
+    'nom de la contrepartie', 'zahlungsempfanger*in', 'beguenstigter/zahlungspflichtiger', 'begunstigter / auftraggeber',
+    'auftraggeber / begunstigter', 'auftraggeber/empfanger', 'name zahlungsbeteiligter', 'zahlungspflichtige*r', 'partnername', 'partner name',
+    'counter party', 'name', 'omschrijving', 'beschrijving', 'description', 'transactie', 'type verrichting', 'mededeling', 'mededeling 1',
+    'mededeling 2', 'mededelingen', 'vrije mededeling', 'communication', 'communications', 'transaction', 'bericht', 'details',
+    'verwendungszweck', 'buchungstext', 'buchungs-details', 'zahlungsreferenz', 'libelle', 'libelle operation', "detail de l'ecriture",
+    'label', 'concepto', 'descripcion', 'transaction description', 'description1', 'description2', 'description3', 'memo',
+    'payment reference', 'reference', 'mas datos'],
 };
-const REFUSED = /weiger|refus|declin|revert|fail|annul|cancel|pending/i;
+const REFUSED = /weiger|refus|declin|revert|fail|annul|cancel|pending|vorgemerkt|abgelehnt|attente|rechaz|pendiente/i;
 const IBAN = /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/;
 
-const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').replace(/\s*:$/, '').trim().toLowerCase();
+// Errors carry a code + args so the app can say them in the user's language; the English message is for node tools.
+const fail = (code, args, msg) => Object.assign(new Error(msg), { code, args });
+
+const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’‘`]/g, "'").replace(/\s+/g, ' ').trim().toLowerCase()
+  .replace(/\s*:$/, '').replace(/\s*\((eur|euros|gbp|usd|chf|€|£|\$)\)$/, '');
 
 // Bank files are UTF-8 or Windows-1252; a bad UTF-8 decode leaves U+FFFD behind.
 function decode(bytes) {
@@ -48,12 +67,18 @@ function splitRows(text, d) {
   return out;
 }
 
-function parseDate(s) {
-  let m = s.trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})\b/), y, mo, d;
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+// 2026-12-18, 18/12/2026, 18.12.26, 20261218, 18 Dec 2026. mdy: the file writes month/day (US style).
+function parseDate(s, mdy) {
+  const t = s.trim();
+  let m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})\b/), y, mo, d;
   if (m) [, y, mo, d] = m;
-  else if ((m = s.trim().match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})\b/))) [, d, mo, y] = m;
-  else if ((m = s.trim().match(/^(\d{4})(\d{2})(\d{2})$/))) [, y, mo, d] = m;
+  else if ((m = t.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2}|\d{4})\b/))) { [, d, mo, y] = m; if (mdy) [d, mo] = [mo, d]; }
+  else if ((m = t.match(/^(\d{4})(\d{2})(\d{2})$/))) [, y, mo, d] = m;
+  else if ((m = t.match(/^(\d{1,2})[ -]([a-z]{3})[a-z]*\.?[ -](\d{2}|\d{4})\b/i)) && MONTHS.includes(m[2].toLowerCase()))
+    [d, mo, y] = [m[1], String(MONTHS.indexOf(m[2].toLowerCase()) + 1), m[3]];
   else return null;
+  if (y.length === 2) y = '20' + y;
   if (+mo < 1 || +mo > 12 || +d < 1 || +d > 31) return null;
   return `${y}-${mo.padStart(2, '0')}-${d.padStart(2, '0')}`;
 }
@@ -65,8 +90,9 @@ function parseCents(s, comma) {
   if (!/^[+-]?\d+(\.\d+)?$/.test(t)) return NaN;
   return Math.round(Number(t) * 100);
 }
-// What a person types: "1234,56", "1.234,56" or "1234.56".
-const parseTyped = s => parseCents(s, s.includes(',') || !/\.\d{1,2}\s*$/.test(s));
+// What a person types: "1234,56", "1.234,56", "1234.56", "1,234.56" or "1 234,56". The last separator is the decimal one
+// when 1-2 digits follow it; otherwise it groups thousands ("1.234", "1,234").
+const parseTyped = s => parseCents(s, ((s.match(/[.,]/g) || []).pop() === ',') === /[.,]\d{1,2}\s*$/.test(s));
 
 // Finds the header row and the column of each role. Returns null if this delimiter gives no header.
 function findHeader(rows) {
@@ -85,7 +111,8 @@ function findHeader(rows) {
 function parse(text) {
   let rows, head;
   for (const d of [';', ',', '\t']) { rows = splitRows(text, d); head = findHeader(rows); if (head) { head.delim = d; break; } }
-  if (!head) throw new Error('Geen kolommen voor datum en bedrag gevonden. Eerste regel: ' + text.split(/\r?\n/)[0].slice(0, 200));
+  const first = text.split(/\r?\n/)[0].slice(0, 200);
+  if (!head) throw fail('cols', [first], 'No date and amount columns found. First line: ' + first);
   const { col } = head, body = rows.slice(head.r + 1);
   const cell = (row, i) => (i === undefined ? '' : (row[i] || '').trim());
   // Argenta puts the account on a line above the header ("Nr v/d rekening :;BE.."): use the first IBAN there.
@@ -94,20 +121,29 @@ function parse(text) {
   const comma = money.some(v => /,\d{1,2}\D*$/.test(v)) || (head.delim === ';' && !money.some(v => /\.\d{1,2}\D*$/.test(v)));
   const num = (row, k, line) => {
     const v = parseCents(cell(row, col[k]), comma);
-    if (Number.isNaN(v)) throw new Error(`Regel ${line}: "${cell(row, col[k])}" is geen bedrag`);
+    if (Number.isNaN(v)) throw fail('amount', [line, cell(row, col[k])], `Line ${line}: "${cell(row, col[k])}" is not an amount`);
     return v;
   };
+  // US-style month/day (Deutsche Bank's English export): only when some second part is above 12 and no first part is.
+  const dm = body.map(row => cell(row, col.date).match(/^(\d{1,2})[/.-](\d{1,2})[/.-]\d{2}/)).filter(Boolean);
+  const mdy = dm.some(m => +m[2] > 12) && !dm.some(m => +m[1] > 12);
+  // Currency per line: its currency column, else what the header or amounts show ("Amount (GBP)", "£5.44"), else pound for a UK sort
+  // code (Barclays, Lloyds and NatWest name no currency), else euro.
+  // shortcut: an Irish file with a sort code and no currency column reads as pound; add a currency choice per account if one turns up.
+  const shown = (head.names.join(' ') + ' ' + money.join(' ')).match(/(?<![a-z])(eur|gbp|usd|chf)(?![a-z])|[€£$]/i);
+  const uk = head.names.some(n => norm(n) === 'sort code') || body.some(row => row.some(c => /^(\d{2}-\d{2}-\d{2} |\d{6}-)\d{8}$/.test(c.trim())));
+  const fileCur = shown ? { '€': 'EUR', '£': 'GBP', $: 'USD' }[shown[0]] || shown[1].toUpperCase() : uk ? 'GBP' : 'EUR';
   const parts = new Map();
   body.forEach((row, i) => {
-    const line = head.r + i + 2, date = parseDate(cell(row, col.date));
+    const line = head.r + i + 2, date = parseDate(cell(row, col.date), mdy);
     if (!date) return; // blank, summary or not-yet-booked line
     if (REFUSED.test(cell(row, col.status))) return;
     let cents;
-    if (col.amount !== undefined) {
+    if (cell(row, col.amount)) {
       cents = num(row, 'amount', line);
       if (/^(af|d|debit|-)$/i.test(cell(row, col.sign))) cents = -Math.abs(cents);
     } else {
-      if (!cell(row, col.credit) && !cell(row, col.debit)) throw new Error(`Regel ${line}: geen bedrag`);
+      if (!cell(row, col.credit) && !cell(row, col.debit)) throw fail('noamount', [line], `Line ${line}: no amount`);
       cents = (cell(row, col.credit) ? num(row, 'credit', line) : 0) - (cell(row, col.debit) ? Math.abs(num(row, 'debit', line)) : 0);
     }
     if (cell(row, col.fee)) cents -= num(row, 'fee', line); // Revolut charges the fee on top of the amount
@@ -115,14 +151,15 @@ function parse(text) {
     const text = [...new Set(col.text.map(c => cell(row, c)).filter(Boolean))].join(' | ');
     let acct = cell(row, col.account).replace(/\s/g, '');
     acct = IBAN.test(acct.toUpperCase()) ? acct.toUpperCase() : cell(row, col.account) || above;
-    if (!parts.has(acct)) parts.set(acct, { account: acct, txs: [], seen: {} });
-    const p = parts.get(acct);
+    const cur = (cell(row, col.cur).toUpperCase().match(/^[A-Z]{3}$/) || [fileCur])[0];
+    if (!parts.has(acct + '|' + cur)) parts.set(acct + '|' + cur, { account: acct, cur, txs: [], seen: {} });
+    const p = parts.get(acct + '|' + cur);
     // nth identical line in this file: two equal coffees on one day stay two, the same line in an overlapping export stays one.
     const base = cell(row, col.id) || `${date}|${cents}|${text}`;
     p.seen[base] = (p.seen[base] || 0) + 1;
     p.txs.push({ key: `${base}#${p.seen[base]}`, date, cents, text, bal });
   });
-  return { parts: [...parts.values()].map(p => ({ account: p.account, txs: p.txs, anchor: newestBalance(p.txs) })), columns: head.names };
+  return { parts: [...parts.values()].map(p => ({ account: p.account, cur: p.cur, txs: p.txs, anchor: newestBalance(p.txs) })), columns: head.names };
 }
 
 // Balance after the newest line of a part with a balance column: {date, cents, n} where n = lines on that date it includes.
@@ -139,14 +176,18 @@ function newestBalance(txs) {
   return { date: newest.date, cents: newest.bal, n: b.filter(t => t.date === newest.date).length };
 }
 
-// Store: {accounts: {id: {name, anchor: {date, cents, n} | null, txs: {key: {date, cents, text}}}}}. JSON-safe, kept on the phone only.
+// Store: {accounts: {id: {name, cur, anchor: {date, cents, n} | null, txs: {key: {date, cents, text}}}}}. JSON-safe, kept on the phone only.
 const empty = () => ({ accounts: {} });
+const currency = acc => acc.cur || 'EUR'; // stores from before 0.3 have no currency: all euro
+// The same account name in another currency (Revolut calls every pocket "Current") stays apart as "Current GBP".
+const idFor = (store, id, cur) => (store.accounts[id] && currency(store.accounts[id]) !== cur ? id + ' ' + cur : id);
 const label = id => (IBAN.test(id) ? 'Rekening ' + id.slice(-4) : id);
 
 // Adds one account part of a parsed export. `id` is needed when the file names no account. Returns how many lines were new.
 function add(store, part, id = part.account, name) {
-  if (!id) throw new Error('Dit bestand noemt geen rekening: kies de rekening');
-  const acc = store.accounts[id] || (store.accounts[id] = { name: name || label(id), anchor: null, txs: {} });
+  if (!id) throw new Error('This file names no account: choose the account');
+  const acc = store.accounts[id] || (store.accounts[id] = { name: name || label(id), cur: part.cur, anchor: null, txs: {} });
+  if (part.cur !== currency(acc)) throw new Error(`This file is in ${part.cur}, the account in ${currency(acc)}`);
   let added = 0;
   for (const t of part.txs) if (!acc.txs[t.key]) { acc.txs[t.key] = { date: t.date, cents: t.cents, text: t.text }; added++; }
   const a = part.anchor, s = acc.anchor;
@@ -166,14 +207,16 @@ function estimate(acc) {
   return { cents: acc.anchor.cents + after.reduce((s, t) => s + t.cents, 0), asOf, after };
 }
 
-// Sum over the accounts that have a balance; asOf = the stalest of them, `missing` = accounts still without a start balance.
+// Sum per currency over the accounts that have a balance (pounds and euros are never added up): {sums: {EUR: cents, GBP: cents}, asOf,
+// missing}; asOf = the stalest of them, `missing` = accounts still without a start balance.
 function total(store) {
-  const ids = Object.keys(store.accounts), est = ids.map(id => estimate(store.accounts[id])).filter(Boolean);
-  if (!est.length) return null;
-  return { cents: est.reduce((s, e) => s + e.cents, 0), asOf: est.map(e => e.asOf).sort()[0], missing: ids.length - est.length };
+  const accs = Object.values(store.accounts), sums = {}, asOf = [];
+  for (const a of accs) {
+    const e = estimate(a);
+    if (e) { sums[currency(a)] = (sums[currency(a)] || 0) + e.cents; asOf.push(e.asOf); }
+  }
+  return asOf.length ? { sums, asOf: asOf.sort()[0], missing: accs.length - asOf.length } : null;
 }
 
-const euro = c => (c < 0 ? '-' : '') + '€ ' + (Math.abs(c) / 100).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '.');
-
-const Saldo = { decode, parse, add, setStart, estimate, total, empty, label, euro, parseCents, parseTyped, parseDate };
+const Saldo = { decode, parse, add, setStart, estimate, total, empty, label, currency, idFor, parseCents, parseTyped, parseDate };
 if (typeof module !== 'undefined') module.exports = Saldo;
