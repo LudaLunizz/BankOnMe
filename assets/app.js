@@ -246,7 +246,8 @@ async function importFiles(files) {
     }
   }
   if ($('#lock').hidden) { view = { page: 'home' }; render(); }
-  if (msgs.length) toast(msgs.join(' · '));
+  // the exports hold the whole history in plain text, open to anyone or any app with file access: remind after every import
+  if (msgs.length && $('#lock').hidden) await sheet(`<h3>${esc(msgs.join(' · '))}</h3><p>${esc(T.delCsv)}</p>`, [{ label: 'OK', value: 1, cls: 'main' }]);
 }
 $('#importbtn').addEventListener('click', () => $('#file').click());
 $('#file').addEventListener('change', e => { const files = [...e.target.files]; e.target.value = ''; importFiles(files); });

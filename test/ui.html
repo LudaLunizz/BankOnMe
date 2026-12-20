@@ -51,8 +51,9 @@ async function run() {
   fill('date', '2026-12-17'); btn('Opslaan');
   await until(() => h3() === 'Nieuwe rekening', 'name sheet Crelan');
   fill('name', 'Crelan'); btn('Opslaan');
-  await until(() => toast(), 'import toast');
-  check(toast() === 'Argenta: 2 nieuw · Crelan: 2 nieuw', 'toast: ' + toast());
+  await until(() => h3() === 'Argenta: 2 nieuw · Crelan: 2 nieuw', 'import sheet: ' + h3());
+  check(/^Wis nu de CSV-bestanden/.test($('#sheet p').textContent), 'delete-CSV note missing');
+  btn('OK');
   check(sp($('.big').textContent) === '€ 1.397,87', 'total: ' + sp($('.big').textContent));
   check($$('.acc .t').map(e => e.textContent).join() === 'Argenta,Crelan', 'account names');
   check($$('.acc .amt').map(e => sp(e.textContent)).join() === '€ 919,72,€ 478,15', 'account balances');
@@ -65,10 +66,10 @@ async function run() {
   if (phase === 'acc') return;
   check(f.contentWindow.back() === true && $('.acc'), 'back to home');
 
-  // the same export again adds nothing and asks nothing
+  // the same export again adds nothing and asks nothing, only the delete-CSV reminder
   await upload([['argenta.csv', FIX.argenta]]);
-  await until(() => toast(), 'reimport toast');
-  check(toast() === 'Argenta: 0 nieuw' && h3() === '', 'reimport: ' + toast());
+  await until(() => h3() === 'Argenta: 0 nieuw', 'reimport sheet: ' + h3());
+  btn('OK');
 
   // a file that is not a bank export
   await upload([['foto.csv', 'hello;world\n1;2\n']]);
@@ -85,7 +86,8 @@ async function run() {
   fill('name', 'Contant'); btn('Importeren');
   await until(() => h3() === 'Startsaldo Contant', 'start sheet Contant');
   btn('Later');
-  await until(() => toast(), 'cash toast');
+  await until(() => h3() === 'Contant: 1 nieuw', 'cash sheet: ' + h3());
+  btn('OK');
   check($('.pill') && /1 rekening zonder startsaldo/.test($('.pill').textContent), 'missing-start pill');
   check(sp($('.big').textContent) === '€ 1.397,87', 'total changed by account without start');
   check(!$('#app img') && !window.hacked, 'HTML in a CSV was rendered');
@@ -147,8 +149,9 @@ async function run() {
   await until(() => h3() === 'Which account?', 'pick sheet Starling');
   check($$('#sheet input[name=acc]').length === 1 && $('#sheet input[name=acc]').checked, 'euro accounts offered for a pound file');
   fill('name', 'Starling'); btn('Import');
-  await until(() => toast(), 'Starling toast');
-  check(toast() === 'Starling: 2 new', 'toast: ' + toast());
+  await until(() => h3() === 'Starling: 2 new', 'Starling sheet: ' + h3());
+  check(/^Now delete the CSV files/.test($('#sheet p').textContent), 'English delete-CSV note');
+  btn('OK');
   check($$('.big .num').map(e => sp(e.textContent)).join() === '€1,397.87,£246.90', 'total per currency: ' + sp($('.big').textContent));
   check($$('.acc .amt').map(e => sp(e.textContent)).join() === '€919.72,€478.15,£246.90', 'balances: ' + $$('.acc .amt').map(e => e.textContent));
   check($$('.tx').some(e => /Coffee Place.*-£3\.10/.test(sp(e.textContent))), 'recent line in pound');
