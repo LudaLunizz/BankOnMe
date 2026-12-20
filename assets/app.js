@@ -168,7 +168,7 @@ async function askStart(id) {
   const a = store.accounts[id];
   const ex = new Intl.NumberFormat(LOC, { minimumFractionDigits: 2 }).format(1234.56);
   const r = await sheet(`<h3>${esc(T.startTitle(a.name))}</h3><p>${esc(T.startHelp)}</p>
-    <label>${esc(T.amount)}</label><input type="text" name="amt" inputmode="decimal" placeholder="${esc(ex)}" autocomplete="off">
+    <label>${esc(T.bal)}</label><input type="text" name="amt" inputmode="decimal" placeholder="${esc(ex)}" autocomplete="off">
     <label>${esc(T.endOf)}</label><input type="date" name="date" value="${today()}">`,
   [{ label: T.later, value: 0 }, { label: T.save, value: 1, cls: 'main',
     check: f => (Number.isNaN(S.parseTyped(f.amt)) ? T.needAmount(ex) : !S.parseDate(f.date) ? T.needDate : null) }]);
@@ -250,6 +250,22 @@ async function importFiles(files) {
   if (msgs.length && $('#lock').hidden) await sheet(`<h3>${esc(msgs.join(' · '))}</h3><p>${esc(T.delCsv)}</p>`, [{ label: 'OK', value: 1, cls: 'main' }]);
 }
 $('#importbtn').addEventListener('click', () => $('#file').click());
+
+// An account with no CSV at all: a name and the balance read in the bank app. Later CSVs without an account number can still go into it.
+$('#handbtn').addEventListener('click', async () => {
+  const ex = new Intl.NumberFormat(LOC, { minimumFractionDigits: 2 }).format(1234.56);
+  const r = await sheet(`<h3>${esc(T.handTitle)}</h3><p>${esc(T.handHelp)}</p>
+    <label>${esc(T.nameLbl)}</label><input type="text" name="name" maxlength="30" autocomplete="off">
+    <label>${esc(T.bal)}</label><input type="text" name="amt" inputmode="decimal" placeholder="${esc(ex)}" autocomplete="off">
+    ${['EUR', 'GBP'].map((c, i) => `<label class="opt"><input type="radio" name="cur" value="${c}"${i ? '' : ' checked'}>${esc(money(0, c).replace(/[\d.,\s]+/g, ''))} ${c}</label>`).join('')}
+    <label>${esc(T.endOf)}</label><input type="date" name="date" value="${today()}">`,
+  [{ label: T.cancel, value: 0 }, { label: T.save, value: 1, cls: 'main', check: f => (!f.name.trim() ? T.needName
+    : Number.isNaN(S.parseTyped(f.amt)) ? T.needAmount(ex) : !S.parseDate(f.date) ? T.needDate : null) }]);
+  if (!r || !r.value) return;
+  const a = store.accounts['h' + Date.now()] = { name: r.form.name.trim(), cur: r.form.cur, anchor: null, txs: {} };
+  S.setStart(a, S.parseTyped(r.form.amt), S.parseDate(r.form.date));
+  save(); render();
+});
 $('#file').addEventListener('change', e => { const files = [...e.target.files]; e.target.value = ''; importFiles(files); });
 
 lock();
