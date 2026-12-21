@@ -169,7 +169,7 @@ async function run() {
   check(sp($('.big').textContent) === '€ 2.600,50', 'bill due today counted on top of a balance for the end of today');
   $$('button.tx').find(b => b.textContent.includes('Volgende')).click();
   await until(() => h3() === 'Deze maandelijkse lijn stoppen?', 'stop monthly sheet');
-  btn('Verwijderen');
+  btn('Stoppen');
   await until(() => !$$('h2').some(e => e.textContent === 'Elke maand'), 'monthly line stopped');
   $$('button.tx').find(b => b.textContent.includes('Huur')).click();
   await until(() => h3() === 'Deze lijn verwijderen?', 'remove booked monthly line');
