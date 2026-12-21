@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.5 (2026-12-21)
+
+- **Amount +/−** on the account page: add or subtract a dated line at any time, with a description. It counts on top of the balance set before it, also on the same day; a newer CSV balance or start balance replaces it. Tap a line you added to remove it.
+- **Ticket** on the home screen: the phone's camera app photographs the receipt into a private file of BankOnMe (no camera permission). Tesseract OCR reads the total and the shop name on the phone, the app asks which account paid and subtracts it. The photo is deleted when the app leaves the screen. If no total is found, you type it.
+- Importing the same export twice no longer resets the base balance's time, so lines added since keep counting.
+- The home screen buttons show their icon above the label, to fit three.
+
 ## 0.3.4 (2026-12-21)
 
 - **Share to BankOnMe**: the app shows up in Android's share menu for CSV files (not for links or text). A shared file waits for the code, then the app asks whether to import it. Still no permissions.

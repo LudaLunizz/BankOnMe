@@ -4,6 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 node test/core.test.js
+[ -f assets/ocr/eng.js ] || ./ocr.sh # the receipt reader, fetched once
 # Playwright's chrome-headless-shell (npx playwright install chromium-headless-shell), or set CHROME
 H=${CHROME:-$(ls -d ~/.cache/ms-playwright/chromium_headless_shell-*/*/chrome-headless-shell | tail -1)}
 PORT=$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
@@ -13,7 +14,7 @@ P=$(mktemp -d)
 trap 'kill $SRV; rm -rf "$P"' EXIT
 sleep 0.5
 # --no-sandbox: AppArmor blocks the user-namespace sandbox here; it only opens this local page
-run() { timeout 60 "$H" --headless --no-sandbox --disable-gpu --user-data-dir="$P/$1" --window-size=412,915 --virtual-time-budget=20000 \
+run() { timeout 60 "$H" --headless --no-sandbox --disable-gpu --user-data-dir="$P/$1" --window-size=412,915 --virtual-time-budget=120000 \
   "${@:2}" "http://127.0.0.1:$PORT/test/ui.html#$1" 2>/dev/null; }
 out=$(run a --dump-dom | grep -o '<pre id="out">[^<]*' | cut -d'>' -f2 || true)
 echo "ui: ${out:-NO RESULT}"

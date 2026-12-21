@@ -10,7 +10,7 @@
 const phase = location.hash.slice(1) || 'a', f = document.getElementById('f');
 const out = s => (document.getElementById('out').textContent = s);
 const wait = ms => new Promise(r => setTimeout(r, ms));
-async function until(fn, what) { for (let t = 0; t < 4000; t += 25) { if (fn()) return; await wait(25); } throw new Error('timeout: ' + what); }
+async function until(fn, what, ms = 4000) { for (let t = 0; t < ms; t += 25) { if (fn()) return; await wait(25); } throw new Error('timeout: ' + what); }
 const check = (c, m) => { if (!c) throw new Error(m); };
 const $ = s => f.contentDocument.querySelector(s), $$ = s => [...f.contentDocument.querySelectorAll(s)];
 const key = k => $$('#pad button').find(b => b.textContent === k).click();
@@ -155,19 +155,31 @@ async function run() {
   await until(() => sp($('.big').textContent) === '€ 2.600,50', 'balance after removing the line: ' + sp($('.big').textContent));
   check(f.contentWindow.back() === true && $('.acc'), 'back home from the account');
 
-  // Ticket: the camera app hands over a photo, the sheet asks which account paid
-  const w = f.contentWindow, dt = new w.DataTransfer();
-  dt.items.add(new w.File([new Uint8Array([255, 216, 255])], 'ticket.jpg', { type: 'image/jpeg' }));
-  $('#shot').files = dt.files;
-  $('#shot').dispatchEvent(new w.Event('change'));
-  await until(() => h3() === 'Van welke rekening betaald?', 'ticket sheet');
+  // Ticket: the camera app hands over a photo (here a made-up receipt drawn on a canvas), Tesseract reads the total and the shop,
+  // the sheet asks which account paid. A photo it cannot read leaves the amount to the user.
+  const w = f.contentWindow;
+  const shoot = file => { const dt = new w.DataTransfer(); dt.items.add(file); $('#shot').files = dt.files; $('#shot').dispatchEvent(new w.Event('change')); };
+  const c = document.createElement('canvas'), lines = [['BAKKERIJ DE ZEVEN', ''], ['Volkoren brood', '3,20'], ['Taart aardbei', '13,85'],
+    ['TOTAAL EUR', '17,05'], ['Bancontact', '17,05']];
+  c.width = 600; c.height = 60 + 44 * lines.length;
+  const g = c.getContext('2d');
+  g.fillStyle = '#eee'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#222'; g.font = '28px monospace';
+  lines.forEach(([l, r], i) => { g.fillText(l, 30, 50 + 44 * i); g.fillText(r, 570 - g.measureText(r).width, 50 + 44 * i); });
+  shoot(new w.File([await new Promise(r => c.toBlob(r, 'image/png'))], 'ticket.png', { type: 'image/png' }));
+  await until(() => h3() === 'Van welke rekening betaald?', 'ticket sheet', 60000);
+  check($('#sheet p').textContent === 'Gelezen op het kasticket. Klopt het bedrag niet, pas het dan aan.', 'ticket text: ' + $('#sheet p').textContent);
+  check($('#sheet input[name=amt]').value === '17,05', 'total read: ' + $('#sheet input[name=amt]').value);
+  check($('#sheet input[name=text]').value === 'BAKKERIJ DE ZEVEN', 'shop read: ' + $('#sheet input[name=text]').value);
   check($$('#sheet input[name=acc]').length === 4 && $$('#sheet input[name=acc]')[0].checked, 'ticket accounts');
   $$('#sheet input[name=acc]').find(i => i.parentNode.textContent === 'Spaar').checked = true;
-  fill('amt', '7,20');
   if (phase === 'ticket') return;
   btn('Aftrekken');
-  await until(() => $$('.acc .amt').some(e => sp(e.textContent) === '€ 2.593,30'), 'balance after the ticket');
-  check($$('.tx').some(e => /^Kasticket/.test(e.textContent.trim())), 'ticket line in recent');
+  await until(() => $$('.acc .amt').some(e => sp(e.textContent) === '€ 2.583,45'), 'balance after the ticket');
+  check($$('.tx').some(e => /^BAKKERIJ DE ZEVEN/.test(e.textContent.trim())), 'ticket line in recent');
+  shoot(new w.File([new Uint8Array([255, 216, 255])], 'ticket.jpg', { type: 'image/jpeg' }));
+  await until(() => h3() === 'Van welke rekening betaald?', 'ticket sheet for an unreadable photo', 60000);
+  check($('#sheet p').textContent === 'Geen totaal gevonden op de foto. Typ het bedrag.' && !$('#sheet input[name=amt]').value, 'unreadable photo');
+  btn('Annuleren');
 
   // delete an account: the first by holding it on the home page, the second with the Delete chip
   for (const n of ['Contant', 'Spaar']) {

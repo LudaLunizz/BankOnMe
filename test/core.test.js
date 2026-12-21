@@ -183,6 +183,8 @@ Date.now = realNow;
 for (const [text, c] of [
   ['BAKKERIJ DE ZEVEN\nVolkoren brood 3,20\nTaart aardbei 13,85\nTOTAAL EUR 23,45\nBancontact 23,45\nBTW 6% 1,33', 2345],
   ['SUPERMARCHE\nSOUS-TOTAL 11,62\nRemise -1,00\nTOTAL A PAYER 10,62\nEspeces 20,00\nRendu 9,38', 1062],
+  ['SUPERMARCHE DU COIN\nPommes lkg 2,99\nSOUS -TOTAL 11,62\nRemise -1,00\nTOTAL A PAYER 10,62', 1062], // as Tesseract read the photo
+  ['Shop\nSUBTOTAAL 9,00\nTotaal 8,10', 810],
   ['Baeckerei\nBrezel 0,95\nZwischensumme 4,35\nSUMME EUR 4,35\nGegeben BAR 10,00', 435],
   ['Shop\nItem 2.50\nSubtotal 5.00\nVISA 5.00', 500],
   ['Shop 21.12.26 14:35\nT0TAAL 1.234,56', 123456], // OCR read 0 for O; thousands; a date is no amount
