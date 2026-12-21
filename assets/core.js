@@ -211,15 +211,62 @@ function addLine(acc, cents, date, text) {
 
 // The total on a receipt, from the text the phone read off the photo: the last amount on the first line that names the total (TOTAAL,
 // SUMME, A PAYER, ...), else on the first card payment line, else a subtotal, else the largest amount. NaN if there is no amount.
-// OCR reads O for 0 now and then (t[o0]t), and "SOUS -TOTAL" for SOUS-TOTAL.
+// `sure`: only a total or card payment line counts (NaN otherwise). OCR reads O for 0 now and then (t[o0]t), and "SOUS -TOTAL".
 const TICKET = [/(?<!sub[ -]*|s[o0]us[ -]*)t[o0]ta[a]?l|te betalen|net a payer|a payer|zu zahlen|(?<!zwischen)summe|gesamt|amount due|balance due|a pagar/,
   /bancontact|payconiq|maestro|visa|mastercard|betaald|paid|card|carte|tarjeta/, /sub[ -]*t[o0]ta|s[o0]us[ -]*t[o0]tal|zwischensumme/];
-function ticketTotal(text) {
-  // 23,45 · 23.45 · 1.234,56 · 1 234,56 · "23, 45"; not dates like 21.12.26 or percentages
-  const lines = text.split('\n').map(l => ({ t: norm(l), cents: [...l.matchAll(/(?<![\d.,])(\d{1,3}(?:[ .]\d{3})+|\d+) ?[.,] ?(\d{2})(?![\d%]|[.,]\d)/g)]
-    .map(m => Number(m[1].replace(/[ .]/g, '') + m[2])) })).filter(l => l.cents.length);
-  for (const re of TICKET) { const l = lines.find(x => re.test(x.t)); if (l) return l.cents[l.cents.length - 1]; }
-  return lines.length ? Math.max(...lines.flatMap(l => l.cents)) : NaN;
+// 23,45 · 23.45 · 1.234,56 · 1 234,56 · "23, 45"; not dates like 21.12.26 or percentages
+const ticketLines = text => text.split('\n').map(l => ({ t: norm(l), cents: [...l.matchAll(/(?<![\d.,])(\d{1,3}(?:[ .]\d{3})+|\d+) ?[.,] ?(\d{2})(?![\d%]|[.,]\d)/g)]
+  .map(m => Number(m[1].replace(/[ .]/g, '') + m[2])) })).filter(l => l.cents.length);
+function ticketTotal(text, sure) {
+  const lines = ticketLines(text);
+  for (const re of sure ? TICKET.slice(0, 2) : TICKET) { const l = lines.find(x => re.test(x.t)); if (l) return l.cents[l.cents.length - 1]; }
+  return lines.length && !sure ? Math.max(...lines.flatMap(l => l.cents)) : NaN;
+}
+// Every amount on the receipt once, largest first: the buttons under the amount, for when the total picked is not the right one.
+const ticketAmounts = text => [...new Set(ticketLines(text).flatMap(l => l.cents))].filter(c => c > 0).sort((a, b) => b - a);
+
+// Where the receipt is in a photo, from the grey pixels g of a small copy (w × h): the largest bright patch, split from the table by the
+// Otsu threshold. Gives its box {x, y, w, h} and per box row the paper's [left, right] one pixel in ([w, -1] = no paper in that row),
+// so the table around it can be painted over; null when there is no clear paper or it fills the photo (a close-up).
+function paperBox(g, w, h) {
+  const hist = new Array(256).fill(0);
+  for (const v of g) hist[v]++;
+  let sum = 0, sB = 0, wB = 0, best = -1, t = 128;
+  for (let i = 0; i < 256; i++) sum += i * hist[i];
+  for (let i = 0; i < 256; i++) {
+    wB += hist[i];
+    const wF = g.length - wB;
+    if (!wB) continue;
+    if (!wF) break;
+    sB += i * hist[i];
+    const v = wB * wF * (sB / wB - (sum - sB) / wF) ** 2;
+    if (v > best) { best = v; t = i; }
+  }
+  const lab = new Int32Array(w * h), stack = [];
+  let top = null, n = 0;
+  for (let s = 0; s < w * h; s++) {
+    if (lab[s] || g[s] <= t) continue;
+    const c = { id: ++n, size: 0, x0: w, x1: 0, y0: h, y1: 0 };
+    lab[s] = c.id; stack.push(s);
+    while (stack.length) {
+      const p = stack.pop(), x = p % w, y = (p - x) / w;
+      c.size++; c.x0 = Math.min(c.x0, x); c.x1 = Math.max(c.x1, x); c.y0 = Math.min(c.y0, y); c.y1 = Math.max(c.y1, y);
+      for (const q of [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, y > 0 ? p - w : -1, y < h - 1 ? p + w : -1]) {
+        if (q >= 0 && !lab[q] && g[q] > t) { lab[q] = c.id; stack.push(q); }
+      }
+    }
+    if (!top || c.size > top.size) top = c;
+  }
+  if (!top) return null;
+  const bw = top.x1 - top.x0 + 1, bh = top.y1 - top.y0 + 1;
+  if (top.size < 0.03 * w * h || bw * bh > 0.8 * w * h) return null;
+  const rows = [];
+  for (let y = top.y0; y <= top.y1; y++) {
+    let l = w, r = -1;
+    for (let x = top.x0; x <= top.x1; x++) if (lab[y * w + x] === top.id) { l = Math.min(l, x); r = x; }
+    rows.push(y === top.y0 || y === top.y1 || r < 0 ? [bw, -1] : [l + 1 - top.x0, r - 1 - top.x0]);
+  }
+  return { x: top.x0, y: top.y0, w: bw, h: bh, rows };
 }
 
 // Estimated balance of one account = anchor + every line booked after the anchor's day (+ lines typed after it was set). null until
@@ -242,5 +289,5 @@ function total(store) {
   return asOf.length ? { sums, asOf: asOf.sort()[0], missing: accs.length - asOf.length } : null;
 }
 
-const Saldo = { decode, parse, add, setStart, addLine, ticketTotal, estimate, total, empty, label, currency, idFor, parseCents, parseTyped, parseDate };
+const Saldo = { decode, parse, add, setStart, addLine, ticketTotal, ticketAmounts, paperBox, estimate, total, empty, label, currency, idFor, parseCents, parseTyped, parseDate };
 if (typeof module !== 'undefined') module.exports = Saldo;

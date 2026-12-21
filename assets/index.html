@@ -72,6 +72,9 @@ button.tx { width: 100%; text-align: left; }
 .chips { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
 .chip { border: 1px solid rgba(255,255,255,.4); color: #fff; padding: 7px 14px; border-radius: 99px; font-size: 13px; }
 .chip:active { background: rgba(255,255,255,.15); }
+#sheet .chips { margin-top: 10px; }
+#sheet .chip { border-color: var(--line); color: var(--ink); background: none; font-size: 15px; }
+#sheet .chip:active { background: var(--line); }
 
 /* bottom action */
 .dock { position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 16px 16px; background: linear-gradient(transparent, var(--bg) 35%); }

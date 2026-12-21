@@ -4,10 +4,12 @@ Android app that shows an estimated balance of all your bank accounts without lo
 
 The app opens with the code **1111**. That is on purpose: it is a decoy anyone may see or film. The app holds no bank login, only the estimate you imported. You can change the code in the settings (the sliders icon at the top). Never use a real bank code there.
 
-## What's new in 0.3.5
+## What's new in 0.3.6
 
-- **Amount +/−** on an account page: subtract a payment or add money you received, at any time, without a new CSV or start balance. Tap a line you added to remove it.
-- **Ticket** (Receipt in English): photograph a receipt with your phone's camera app. BankOnMe reads the total on the phone itself (Tesseract OCR, no internet), asks which account paid, and subtracts it. You can correct the amount first. The photo is deleted when the app closes or locks. BankOnMe still has no permissions: the camera app takes the photo for it.
+- **Ticket reads a whole receipt.** Photograph the whole receipt; you no longer need to aim at the total. BankOnMe finds the paper in the photo, paints the table around it white and reads only the receipt. If that shows no total or card payment line, it reads the whole photo as well.
+- **The amounts on the receipt as buttons** under the amount: if the total it picked is wrong, tap the right one instead of typing it.
+
+0.3.5 added **Amount +/−** on an account page and the **Ticket** button: the phone's camera app photographs a receipt, BankOnMe reads the total on the phone (Tesseract OCR, no internet), asks which account paid and subtracts it. Still no permissions.
 
 Older releases: see [CHANGELOG.md](CHANGELOG.md).
 
@@ -29,10 +31,10 @@ Older releases: see [CHANGELOG.md](CHANGELOG.md).
 
 ## Install
 
-1. On your phone, download `BankOnMe-0.3.5.apk` from the [latest release](https://github.com/LudaLunizz/BankOnMe/releases/latest) and open it. Android asks you to allow installs from your browser or file manager.
+1. On your phone, download `BankOnMe-0.3.6.apk` from the [latest release](https://github.com/LudaLunizz/BankOnMe/releases/latest) and open it. Android asks you to allow installs from your browser or file manager.
 2. Optional check: compare the file with `SHA256SUMS` in the release. The APK is signed with a certificate whose SHA-256 is
    `11496498ba8d6c8370ce2fff4df03e0a743a15ae6b86f3cf91faff43325e7057`
-   (`apksigner verify --print-certs BankOnMe-0.3.5.apk`).
+   (`apksigner verify --print-certs BankOnMe-0.3.6.apk`).
 
 ## Use
 
