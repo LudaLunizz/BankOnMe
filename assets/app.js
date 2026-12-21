@@ -124,7 +124,7 @@ function render() {
 
 $('#app').addEventListener('click', async e => {
   const b = e.target.closest('button');
-  if (!b) return;
+  if (!b || held) return;
   if (b.dataset.acc) { view = { page: 'acc', id: b.dataset.acc }; render(); scrollTo(0, 0); }
   else if (b.dataset.go) { view = { page: b.dataset.go }; render(); scrollTo(0, 0); }
   else if ('lock' in b.dataset) lock();
@@ -132,8 +132,24 @@ $('#app').addEventListener('click', async e => {
   else if (b.dataset.act === 'lang') { await askLang(); render(); }
   else if (b.dataset.act === 'start') { await askStart(view.id); render(); }
   else if (b.dataset.act === 'name') { await askName(view.id, false); render(); }
-  else if (b.dataset.act === 'del' && await confirmDelete(view.id)) { delete store.accounts[view.id]; save(); render(); }
+  else if (b.dataset.act === 'del') await removeAcc(view.id);
 });
+
+// hold an account on the home page to remove it; `held` swallows the click some WebViews still send on release
+let holdT, held = false;
+$('#app').addEventListener('pointerdown', e => {
+  const b = e.target.closest('[data-acc]');
+  held = false;
+  if (b) holdT = setTimeout(() => { held = true; removeAcc(b.dataset.acc); }, 600);
+});
+for (const ev of ['pointerup', 'pointercancel']) $('#app').addEventListener(ev, () => clearTimeout(holdT));
+$('#app').addEventListener('contextmenu', e => { if (e.target.closest('[data-acc]')) e.preventDefault(); });
+
+async function removeAcc(id) {
+  if (await confirmDelete(id)) { delete store.accounts[id]; save(); }
+  held = false;
+  render();
+}
 
 // Android back: close a sheet, leave an account or settings page; false = let the app close.
 window.back = () => {

@@ -133,10 +133,11 @@ async function run() {
   await until(() => $$('.acc').length === 4, 'hand account added');
   check(sp($('.big').textContent) === '€ 3.898,37', 'total with hand account: ' + sp($('.big').textContent));
 
-  // delete an account
+  // delete an account: the first by holding it on the home page, the second with the Delete chip
   for (const n of ['Contant', 'Spaar']) {
-    $$('.acc').find(b => b.textContent.includes(n)).click();
-    $$('.chip').find(b => b.textContent === 'Verwijderen').click();
+    const acc = $$('.acc').find(b => b.textContent.includes(n));
+    if (n === 'Contant') acc.dispatchEvent(new f.contentWindow.PointerEvent('pointerdown', { bubbles: true }));
+    else { acc.click(); $$('.chip').find(b => b.textContent === 'Verwijderen').click(); }
     await until(() => h3() === n + ' verwijderen?', 'delete sheet');
     btn('Verwijderen');
     await until(() => $$('.acc').length && !$$('.acc .t').some(e => e.textContent === n), n + ' deleted');
