@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.8 (2026-12-21)
+
+- Every month: the sheet that stops a monthly line has a **Stop** button (it said Delete) in all five languages. The Spanish question "¿Dejar esta línea mensual?" could read as "keep this line?"; it is now "¿Detener esta línea mensual?".
+
 ## 0.3.7 (2026-12-21)
 
 - **Every month** on the account page: a bill or income with an amount, a description and a day of the month (1-31). Every time the app is unlocked it books the lines that came due as normal lines; they count when dated after the base balance's day, like a line from a file. Day 29 to 31 falls on the last day of a shorter month. An import removes the monthly lines up to the newest day in the file, so the real bank line replaces them. Tap a monthly line to stop it (lines already booked stay), or a booked line to remove that one.

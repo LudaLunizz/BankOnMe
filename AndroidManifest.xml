@@ -3,7 +3,7 @@
      photos the phone's own camera app takes for it (they are read on the phone and deleted).
      No backup and no phone-to-phone transfer of its data either (res/xml/no_transfer.xml). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="tech.bankonme" android:versionCode="10" android:versionName="0.3.7">
+    package="tech.bankonme" android:versionCode="11" android:versionName="0.3.8">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36" />
     <application android:label="BankOnMe" android:icon="@mipmap/ic_launcher"
         android:allowBackup="false" android:dataExtractionRules="@xml/no_transfer"
