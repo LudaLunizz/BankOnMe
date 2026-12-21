@@ -192,6 +192,22 @@ for (const [text, c] of [
   ['Shop\nSOUS-TOTAL 11 , 62\nRemise 1,00', 1162],
   ['21.12.2026 10:42\nno amount here', NaN],
 ]) assert.ok(Object.is(S.ticketTotal(text), c), `${text} -> ${S.ticketTotal(text)}`);
+// sure: only a total or card line counts; a subtotal or the largest amount is no answer (the app then reads the whole photo too)
+assert.equal(S.ticketTotal('Shop\nItem 2.50\nSubtotal 5.00\nVISA 5.00', true), 500);
+assert.ok(Number.isNaN(S.ticketTotal('Shop\nSUBTOTAAL 9,00\nBTW 6% 22,45 1,35', true)));
+assert.deepEqual(S.ticketAmounts('Brood 2,49\nTOTAAL 23,80\nBancontact 23,80\nRemise -1,00\nBTW 6% 22,45 1,35'), [2380, 2245, 249, 135, 100]);
+
+// Where the receipt is: a bright, slanting sheet on a dark table, with a letter on it.
+{
+  const w = 60, h = 80, g = new Uint8Array(w * h).fill(50);
+  for (let y = 10; y < 70; y++) for (let x = 20 + (y >> 4); x < 40 + (y >> 4); x++) g[y * w + x] = 230;
+  g[30 * w + 28] = 40;
+  const b = S.paperBox(g, w, h);
+  assert.deepEqual([b.x, b.y, b.w, b.h, b.rows.length], [20, 10, 24, 60, 60]);
+  assert.deepEqual([b.rows[0], b.rows[1], b.rows[30], b.rows[59]], [[24, -1], [1, 18], [3, 20], [24, -1]]); // top and bottom row: all table
+  assert.equal(S.paperBox(new Uint8Array(w * h).fill(230), w, h), null); // a close-up: paper everywhere
+  assert.equal(S.paperBox(new Uint8Array(w * h).fill(50), w, h), null); // no paper
+}
 
 // Every language has every text, of the same kind (text or function).
 const I18N = require('../assets/i18n.js');

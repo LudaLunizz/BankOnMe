@@ -161,16 +161,21 @@ async function run() {
   const shoot = file => { const dt = new w.DataTransfer(); dt.items.add(file); $('#shot').files = dt.files; $('#shot').dispatchEvent(new w.Event('change')); };
   const c = document.createElement('canvas'), lines = [['BAKKERIJ DE ZEVEN', ''], ['Volkoren brood', '3,20'], ['Taart aardbei', '13,85'],
     ['TOTAAL EUR', '17,05'], ['Bancontact', '17,05']];
-  c.width = 600; c.height = 60 + 44 * lines.length;
+  c.width = 1200; c.height = 1600; // the whole receipt, small on a dark table: the app finds the paper and reads only that
   const g = c.getContext('2d');
-  g.fillStyle = '#eee'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#222'; g.font = '28px monospace';
-  lines.forEach(([l, r], i) => { g.fillText(l, 30, 50 + 44 * i); g.fillText(r, 570 - g.measureText(r).width, 50 + 44 * i); });
+  g.fillStyle = '#3a3a3a'; g.fillRect(0, 0, c.width, c.height);
+  g.fillStyle = '#eee'; g.fillRect(400, 600, 420, 50 + 32 * lines.length); g.fillStyle = '#222'; g.font = '20px monospace';
+  lines.forEach(([l, r], i) => { g.fillText(l, 420, 640 + 32 * i); g.fillText(r, 800 - g.measureText(r).width, 640 + 32 * i); });
   shoot(new w.File([await new Promise(r => c.toBlob(r, 'image/png'))], 'ticket.png', { type: 'image/png' }));
   await until(() => h3() === 'Van welke rekening betaald?', 'ticket sheet', 60000);
   check($('#sheet p').textContent === 'Gelezen op het kasticket. Klopt het bedrag niet, pas het dan aan.', 'ticket text: ' + $('#sheet p').textContent);
   check($('#sheet input[name=amt]').value === '17,05', 'total read: ' + $('#sheet input[name=amt]').value);
   check($('#sheet input[name=text]').value === 'BAKKERIJ DE ZEVEN', 'shop read: ' + $('#sheet input[name=text]').value);
   check($$('#sheet input[name=acc]').length === 4 && $$('#sheet input[name=acc]')[0].checked, 'ticket accounts');
+  check($$('#sheet .chip').map(b => b.textContent).join(' ') === '17,05 13,85 3,20', 'amount buttons: ' + $$('#sheet .chip').map(b => b.textContent).join(' '));
+  $$('#sheet .chip')[2].click();
+  check($('#sheet input[name=amt]').value === '3,20', 'tap an amount');
+  $$('#sheet .chip')[0].click();
   $$('#sheet input[name=acc]').find(i => i.parentNode.textContent === 'Spaar').checked = true;
   if (phase === 'ticket') return;
   btn('Aftrekken');

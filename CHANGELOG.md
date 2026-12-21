@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.6 (2026-12-21)
+
+- Ticket reads photos of a whole receipt. It finds the paper in a 300 px grey copy of the photo (the largest bright patch), reads only that, enlarged to about 1400 px wide with the table painted white, and reads the whole photo too when no total or card payment line shows. On 22 made-up whole-receipt photos (faded, bent, small in the frame, lower camera resolutions) the right total went from 5 to 12, and "no total found" from 13 to 2.
+- The amounts found on the receipt show as buttons under the amount; tap one to use it.
+
 ## 0.3.5 (2026-12-21)
 
 - **Amount +/−** on the account page: add or subtract a dated line at any time, with a description. It counts on top of the balance set before it, also on the same day; a newer CSV balance or start balance replaces it. Tap a line you added to remove it.

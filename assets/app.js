@@ -200,15 +200,19 @@ async function askLine(id, got) {
   const ids = id ? [id] : Object.keys(store.accounts), two = { minimumFractionDigits: 2 };
   const ex = new Intl.NumberFormat(LOC, two).format(12.5);
   const radio = (name, v, text, on) => `<label class="opt"><input type="radio" name="${name}" value="${esc(v)}"${on ? ' checked' : ''}>${esc(text)}</label>`;
-  const r = await sheet(`<h3>${esc(id ? T.adjTitle(store.accounts[id].name) : T.paidFrom)}</h3>
+  const fmt = c => new Intl.NumberFormat(LOC, two).format(c / 100);
+  const shown = sheet(`<h3>${esc(id ? T.adjTitle(store.accounts[id].name) : T.paidFrom)}</h3>
     ${got ? `<p>${esc(got.cents > 0 ? T.ticketRead : T.ticketNone)}</p>` : ''}
     ${id ? radio('dir', 'out', T.out, true) + radio('dir', 'in', T.in) : ids.map((k, i) => radio('acc', k, store.accounts[k].name, !i)).join('')}
     <label>${esc(T.amt)}</label><input type="text" name="amt" inputmode="decimal" placeholder="${esc(ex)}" autocomplete="off"
-      value="${got && got.cents > 0 ? esc(new Intl.NumberFormat(LOC, two).format(got.cents / 100)) : ''}">
+      value="${got && got.cents > 0 ? esc(fmt(got.cents)) : ''}">
+    ${got && got.amounts.length > 1 ? `<div class="chips">${got.amounts.map(c => `<button type="button" class="chip" data-amt="${esc(fmt(c))}">${esc(fmt(c))}</button>`).join('')}</div>` : ''}
     <label>${esc(T.what)}</label><input type="text" name="text" maxlength="40" autocomplete="off" value="${esc(got ? got.shop : '')}">
     <label>${esc(T.date)}</label><input type="date" name="date" value="${today()}">`,
   [{ label: T.cancel, value: 0 }, { label: id ? T.save : T.subtract, value: 1, cls: 'main',
     check: f => (!(Math.abs(S.parseTyped(f.amt)) > 0) ? T.needAmount(ex) : !S.parseDate(f.date) ? T.needDate : null) }]);
+  document.querySelectorAll('#sheet [data-amt]').forEach(b => { b.onclick = () => { $('#sheet [name=amt]').value = b.dataset.amt; }; });
+  const r = await shown;
   if (!r || !r.value) return;
   const c = Math.abs(S.parseTyped(r.form.amt));
   S.addLine(store.accounts[id || r.form.acc], r.form.dir === 'in' ? c : -c, S.parseDate(r.form.date), r.form.text.trim() || (got ? T.ticketBtn : T.handBtn));
@@ -322,10 +326,10 @@ $('#shot').addEventListener('change', async e => {
   if (!file || !$('#lock').hidden) return;
   toast(T.reading);
   await new Promise(r => setTimeout(r, 60)); // let the toast show: reading blocks the page for a few seconds
-  let got = { cents: NaN, shop: '' };
+  let got = { cents: NaN, shop: '', amounts: [] };
   try {
     const text = await readTicket(file);
-    got = { cents: S.ticketTotal(text), shop: (text.split('\n').map(l => l.trim()).find(l => /\p{L}{3}/u.test(l)) || '').slice(0, 40) };
+    got = { cents: S.ticketTotal(text), amounts: S.ticketAmounts(text).slice(0, 6), shop: (text.split('\n').map(l => l.trim()).find(l => /\p{L}{3}/u.test(l)) || '').slice(0, 40) };
   } catch (err) { /* unreadable photo: the user types the amount */ }
   $('#toast').hidden = true;
   if (!$('#lock').hidden) return; // locked while reading
@@ -347,15 +351,34 @@ async function readTicket(file) {
     return { M, api };
   })().catch(err => { ocr = null; throw err; });
   const { M, api } = await ocr;
-  // A phone photo is 12 MP or more: 2000 px on the long side reads as well and much faster. The bitmap comes upright (EXIF).
-  const bmp = await createImageBitmap(file), k = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
-  const c = Object.assign(document.createElement('canvas'), { width: Math.round(bmp.width * k), height: Math.round(bmp.height * k) });
-  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-  bmp.close();
-  M.FS.writeFile('/input', new Uint8Array(await (await new Promise(r => c.toBlob(r, 'image/png'))).arrayBuffer()));
-  api.SetImageFile(1, 0);
-  api.Recognize(null);
-  return api.GetUTF8Text();
+  const read = async c => {
+    M.FS.writeFile('/input', new Uint8Array(await (await new Promise(r => c.toBlob(r, 'image/png'))).arrayBuffer()));
+    api.SetImageFile(1, 0);
+    api.Recognize(null);
+    return api.GetUTF8Text();
+  };
+  const draw = (sx, sy, sw, sh, k) => { // part of the photo, scaled by k, on a new canvas
+    const c = Object.assign(document.createElement('canvas'), { width: Math.round(sw * k), height: Math.round(sh * k) });
+    c.getContext('2d').drawImage(bmp, sx, sy, sw, sh, 0, 0, c.width, c.height);
+    return c;
+  };
+  const bmp = await createImageBitmap(file), W = bmp.width, H = bmp.height; // comes upright (EXIF): checked in Chrome 159
+  try {
+    // A whole receipt is small in the photo and the table around it throws Tesseract off. So find the paper in a 300 px grey copy,
+    // read only that, enlarged to about 1400 px wide, with the table painted white.
+    const s = 300 / Math.max(W, H), d = draw(0, 0, W, H, s), px = d.getContext('2d').getImageData(0, 0, d.width, d.height).data;
+    const b = S.paperBox(new Uint8Array(d.width * d.height).map((_, i) => (px[4 * i] * 77 + px[4 * i + 1] * 150 + px[4 * i + 2] * 29) >> 8), d.width, d.height);
+    let text = '';
+    if (b) {
+      const k = Math.min(1400 * s / b.w, 3000 * s / Math.max(b.w, b.h), 4), u = k / s, c = draw(b.x / s, b.y / s, b.w / s, b.h / s, k), x = c.getContext('2d');
+      x.fillStyle = '#fff';
+      b.rows.forEach(([l, r], i) => { x.fillRect(0, i * u, l * u, u + 1); x.fillRect((r + 1) * u, i * u, c.width, u + 1); });
+      text = await read(c);
+    }
+    // No paper found (a close-up), or no total or card line on it: read the whole photo too, 2000 px on the long side.
+    if (!(S.ticketTotal(text, true) > 0)) text += '\n' + await read(draw(0, 0, W, H, Math.min(1, 2000 / Math.max(W, H))));
+    return text;
+  } finally { bmp.close(); }
 }
 // Files shared from another app (Main.take reads them, base64): they wait for the code, then the user says yes or no.
 let incoming = null;
