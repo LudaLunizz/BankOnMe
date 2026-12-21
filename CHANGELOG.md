@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.4 (2026-12-21)
+
+- **Share to BankOnMe**: the app shows up in Android's share menu for CSV files (not for links or text). A shared file waits for the code, then the app asks whether to import it. Still no permissions.
+- Hold an account on the home screen to remove it, with the same confirm panel as the **Delete** button on the account page.
+
 ## 0.3.3 (2026-12-20)
 
 - **By hand** next to Import CSV: an account with a name, a currency (€ or £) and the balance from your bank app, no CSV needed. Update it with **Start balance**. A later CSV without an account number can still go into it (#15).

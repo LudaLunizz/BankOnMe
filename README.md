@@ -4,10 +4,10 @@ Android app that shows an estimated balance of all your bank accounts without lo
 
 The app opens with the code **1111**. That is on purpose: it is a decoy anyone may see or film. The app holds no bank login, only the estimate you imported. You can change the code in the settings (the sliders icon at the top). Never use a real bank code there.
 
-## What's new in 0.3.3
+## What's new in 0.3.4
 
-- Add an account by hand: tap **By hand**, give it a name and type the balance your bank app shows. No CSV needed. To update it later, use **Start balance** on the account page.
-- The start balance form of a pound account no longer says "Balance in euro".
+- Share a CSV to BankOnMe: in your bank app or Files app, tap **Share** on the export and pick BankOnMe. The app asks for your code, then whether to import it.
+- Hold an account on the home screen to remove it. The **Delete** button on the account page still works too.
 
 Older releases: see [CHANGELOG.md](CHANGELOG.md).
 
@@ -29,10 +29,10 @@ Older releases: see [CHANGELOG.md](CHANGELOG.md).
 
 ## Install
 
-1. On your phone, download `BankOnMe-0.3.3.apk` from the [latest release](https://github.com/LudaLunizz/BankOnMe/releases/latest) and open it. Android asks you to allow installs from your browser or file manager.
+1. On your phone, download `BankOnMe-0.3.4.apk` from the [latest release](https://github.com/LudaLunizz/BankOnMe/releases/latest) and open it. Android asks you to allow installs from your browser or file manager.
 2. Optional check: compare the file with `SHA256SUMS` in the release. The APK is signed with a certificate whose SHA-256 is
    `11496498ba8d6c8370ce2fff4df03e0a743a15ae6b86f3cf91faff43325e7057`
-   (`apksigner verify --print-certs BankOnMe-0.3.3.apk`).
+   (`apksigner verify --print-certs BankOnMe-0.3.4.apk`).
 
 ## Use
 
