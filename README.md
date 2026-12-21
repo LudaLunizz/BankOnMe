@@ -4,12 +4,11 @@ Android app that shows an estimated balance of all your bank accounts without lo
 
 The app opens with the code **1111**. That is on purpose: it is a decoy anyone may see or film. The app holds no bank login, only the estimate you imported. You can change the code in the settings (the sliders icon at the top). Never use a real bank code there.
 
-## What's new in 0.3.6
+## What's new in 0.3.7
 
-- **Ticket reads a whole receipt.** Photograph the whole receipt; you no longer need to aim at the total. BankOnMe finds the paper in the photo, paints the table around it white and reads only the receipt. If that shows no total or card payment line, it reads the whole photo as well.
-- **The amounts on the receipt as buttons** under the amount: if the total it picked is wrong, tap the right one instead of typing it.
+- **Every month** on the account page: rent, bills and salary on a set day of the month. BankOnMe books each one by itself on that day (day 29 to 31 falls on the last day of a shorter month), also when the app was closed for a while. A newer CSV that reaches that day replaces it with the real line from the bank, so nothing counts twice. Tap the line under **Every month** to stop it.
 
-0.3.5 added **Amount +/−** on an account page and the **Ticket** button: the phone's camera app photographs a receipt, BankOnMe reads the total on the phone (Tesseract OCR, no internet), asks which account paid and subtracts it. Still no permissions.
+0.3.6 taught **Ticket** to read a whole receipt and shows the amounts on it as buttons; 0.3.5 added **Amount +/−** and the **Ticket** button (the total read on the phone with Tesseract OCR, no internet). Still no permissions.
 
 Older releases: see [CHANGELOG.md](CHANGELOG.md).
 

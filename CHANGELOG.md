@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.7 (2026-12-21)
+
+- **Every month** on the account page: a bill or income with an amount, a description and a day of the month (1-31). Every time the app is unlocked it books the lines that came due as normal lines; they count when dated after the base balance's day, like a line from a file. Day 29 to 31 falls on the last day of a shorter month. An import removes the monthly lines up to the newest day in the file, so the real bank line replaces them. Tap a monthly line to stop it (lines already booked stay), or a booked line to remove that one.
+
 ## 0.3.6 (2026-12-21)
 
 - Ticket reads photos of a whole receipt. It finds the paper in a 300 px grey copy of the photo (the largest bright patch), reads only that, enlarged to about 1400 px wide with the table painted white, and reads the whole photo too when no total or card payment line shows. On 22 made-up whole-receipt photos (faded, bent, small in the frame, lower camera resolutions) the right total went from 5 to 12, and "no total found" from 13 to 2.
