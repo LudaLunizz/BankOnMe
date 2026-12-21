@@ -156,6 +156,41 @@ for (const [s, c] of [['1234,56', 123456], ['1.234,56', 123456], ['1234.56', 123
   ['1,234.56', 123456], ['1,234', 123400], ['1 234,56', 123456], ['12,5', 1250], ['12.5', 1250]])
   assert.equal(S.parseTyped(s), c, s);
 
+// Lines added by hand or from a ticket count from the moment they are added, even on the anchor's day; lines added before the start
+// balance was read do not. The same export again keeps them; a newer export (whose balance holds the payment) replaces them.
+const realNow = Date.now;
+let clock = 1000;
+Date.now = () => ++clock; // every step its own moment
+st = S.empty();
+const cash = st.accounts.h1 = { name: 'Cash', cur: 'EUR', anchor: null, txs: {} };
+S.addLine(cash, -500, '2026-12-21', 'Before');
+S.setStart(cash, 25000, '2026-12-21');
+S.addLine(cash, -1250, '2026-12-21', 'Bakker');
+assert.equal(S.estimate(cash).cents, 25000 - 1250);
+S.addLine(cash, 1000, '2026-12-20', 'Back-dated'); // added after the start balance: counts
+assert.equal(S.estimate(cash).cents, 25000 - 1250 + 1000);
+S.add(st, one(crelan));
+const cre = st.accounts.BE91103012345676;
+S.addLine(cre, -700, '2026-12-18', 'Ticket');
+assert.equal(S.estimate(cre).cents, 47815 - 700);
+S.add(st, one(crelan));
+assert.equal(S.estimate(cre).cents, 47815 - 700);
+S.add(st, one(crelan.replace('18/12/2026;-21.85;478.15', '19/12/2026;-10.00;468.15;EUR;Bakker;;Kaartbetaling;;BE91 1030 1234 5676\n18/12/2026;-21.85;478.15')));
+assert.equal(S.estimate(cre).cents, 46815);
+Date.now = realNow;
+
+// The total on a receipt (text as the phone's OCR gives it).
+for (const [text, c] of [
+  ['BAKKERIJ DE ZEVEN\nVolkoren brood 3,20\nTaart aardbei 13,85\nTOTAAL EUR 23,45\nBancontact 23,45\nBTW 6% 1,33', 2345],
+  ['SUPERMARCHE\nSOUS-TOTAL 11,62\nRemise -1,00\nTOTAL A PAYER 10,62\nEspeces 20,00\nRendu 9,38', 1062],
+  ['Baeckerei\nBrezel 0,95\nZwischensumme 4,35\nSUMME EUR 4,35\nGegeben BAR 10,00', 435],
+  ['Shop\nItem 2.50\nSubtotal 5.00\nVISA 5.00', 500],
+  ['Shop 21.12.26 14:35\nT0TAAL 1.234,56', 123456], // OCR read 0 for O; thousands; a date is no amount
+  ['Shop\nItem 3,20\nItem 13,85\nContant 20,00', 2000], // no line names the total: the largest amount
+  ['Shop\nSOUS-TOTAL 11 , 62\nRemise 1,00', 1162],
+  ['21.12.2026 10:42\nno amount here', NaN],
+]) assert.ok(Object.is(S.ticketTotal(text), c), `${text} -> ${S.ticketTotal(text)}`);
+
 // Every language has every text, of the same kind (text or function).
 const I18N = require('../assets/i18n.js');
 for (const l in I18N) for (const k of new Set([...Object.keys(I18N.nl), ...Object.keys(I18N[l])]))

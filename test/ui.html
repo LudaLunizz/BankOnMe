@@ -1,6 +1,6 @@
 <!doctype html>
 <meta charset="utf-8">
-<!-- Drives assets/index.html in an iframe (phone size). #a = full flow, prints PASS/FAIL in #out; #lock #start #home #acc #share #hand #set #gbp stop at a screen for a screenshot. -->
+<!-- Drives assets/index.html in an iframe (phone size). #a = full flow, prints PASS/FAIL in #out; #lock #start #home #acc #share #hand #line #ticket #set #gbp stop at a screen for a screenshot. -->
 <style>html, body { margin: 0; background: #000; } iframe { border: 0; width: 412px; height: 915px; display: block; } #out { position: absolute; left: -9999px; }</style>
 <script>localStorage.setItem('bankonme.lang', 'nl'); // the checks below read Dutch texts; English is checked at the end</script>
 <iframe id="f" src="../assets/index.html"></iframe>
@@ -132,6 +132,42 @@ async function run() {
   btn('Opslaan');
   await until(() => $$('.acc').length === 4, 'hand account added');
   check(sp($('.big').textContent) === '€ 3.898,37', 'total with hand account: ' + sp($('.big').textContent));
+
+  // Amount +/− on the account page: a payment typed today counts on top of a start balance set today; tap a typed line to remove it
+  await wait(5); // the line must come a moment after the start balance (time stands still in the test browser otherwise)
+  $$('.acc').find(b => b.textContent.includes('Spaar')).click();
+  $$('.chip').find(b => b.textContent === 'Bedrag +/−').click();
+  await until(() => h3() === 'Bedrag af of bij: Spaar', 'line sheet');
+  check($('#sheet input[value=out]').checked, 'out not preselected');
+  btn('Opslaan');
+  check(/^Vul een bedrag in/.test($('#sheet .err').textContent), 'line without amount accepted');
+  fill('amt', '12,50'); fill('text', 'Bakker');
+  if (phase === 'line') return;
+  btn('Opslaan');
+  await until(() => sp($('.big').textContent) === '€ 2.488,00', 'balance after a payment: ' + sp($('.big').textContent));
+  $('[data-act=line]').click();
+  await until(() => h3() === 'Bedrag af of bij: Spaar', 'line sheet again');
+  $('#sheet input[value=in]').checked = true; fill('amt', '100'); btn('Opslaan');
+  await until(() => sp($('.big').textContent) === '€ 2.588,00', 'balance after money in: ' + sp($('.big').textContent));
+  $$('button.tx').find(b => b.textContent.includes('Bakker')).click();
+  await until(() => h3() === 'Deze lijn verwijderen?', 'remove line sheet');
+  btn('Verwijderen');
+  await until(() => sp($('.big').textContent) === '€ 2.600,50', 'balance after removing the line: ' + sp($('.big').textContent));
+  check(f.contentWindow.back() === true && $('.acc'), 'back home from the account');
+
+  // Ticket: the camera app hands over a photo, the sheet asks which account paid
+  const w = f.contentWindow, dt = new w.DataTransfer();
+  dt.items.add(new w.File([new Uint8Array([255, 216, 255])], 'ticket.jpg', { type: 'image/jpeg' }));
+  $('#shot').files = dt.files;
+  $('#shot').dispatchEvent(new w.Event('change'));
+  await until(() => h3() === 'Van welke rekening betaald?', 'ticket sheet');
+  check($$('#sheet input[name=acc]').length === 4 && $$('#sheet input[name=acc]')[0].checked, 'ticket accounts');
+  $$('#sheet input[name=acc]').find(i => i.parentNode.textContent === 'Spaar').checked = true;
+  fill('amt', '7,20');
+  if (phase === 'ticket') return;
+  btn('Aftrekken');
+  await until(() => $$('.acc .amt').some(e => sp(e.textContent) === '€ 2.593,30'), 'balance after the ticket');
+  check($$('.tx').some(e => /^Kasticket/.test(e.textContent.trim())), 'ticket line in recent');
 
   // delete an account: the first by holding it on the home page, the second with the Delete chip
   for (const n of ['Contant', 'Spaar']) {

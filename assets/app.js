@@ -69,8 +69,9 @@ const topBar = back => `<div class="top">${back ? `<button class="iconbtn" data-
   : '<svg class="logo"><use href="#logo"/></svg>'}<span class="name">${back ? '' : 'BankOnMe'}</span>
   ${back ? '' : `<button class="iconbtn" data-go="set" aria-label="${T.settings}">${ICON_SET}</button>`}
   <button class="iconbtn" data-lock aria-label="${T.lockBtn}">${ICON_LOCK}</button></div>`;
-const txRow = (x, sub, cur) => `<div class="tx"><div class="mid"><div class="t">${esc(x.text.split(' | ')[0] || T.tx)}</div>
-  <div class="s">${esc(sub)}</div></div><div class="amt">${signed(x.cents, cur)}</div></div>`;
+// line = key of a line the user added: then the row is a button that offers to remove it
+const txRow = (x, sub, cur, line) => `<${line ? `button class="tx" data-line="${esc(line)}"` : 'div class="tx"'}><div class="mid"><div class="t">${esc(x.text.split(' | ')[0] || T.tx)}</div>
+  <div class="s">${esc(sub)}</div></div><div class="amt">${signed(x.cents, cur)}</div></${line ? 'button' : 'div'}>`;
 
 function homePage() {
   const ids = Object.keys(store.accounts), t = S.total(store);
@@ -96,15 +97,16 @@ function homePage() {
 function accountPage(id) {
   const a = store.accounts[id], e = S.estimate(a);
   let last = '', rows = '';
-  for (const x of Object.values(a.txs).sort(byDate)) {
+  for (const [k, x] of Object.entries(a.txs).sort((p, q) => byDate(p[1], q[1]))) {
     if (x.date !== last) { rows += `<div class="day">${esc(day(x.date, { ...LONG, year: 'numeric' }))}</div>`; last = x.date; }
-    rows += txRow(x, x.text.split(' | ').slice(1).join(' · '), a.cur);
+    rows += txRow(x, x.text.split(' | ').slice(1).join(' · '), a.cur, x.at && k);
   }
   return `<div class="band">${topBar(true)}
     <div class="label">${esc(a.name)}${mask(id) ? ' · ' + esc(mask(id)) : ''}</div>
     <div class="big">${e ? eur(e.cents, a.cur) : noBal(a.cur)}</div>
     <div class="asof">${esc(e ? T.estUpto(day(e.asOf, LONG), money(a.anchor.cents, a.cur), day(a.anchor.date)) : T.noStart)}</div>
-    <div class="chips"><button class="chip" data-act="start">${esc(T.start)}</button><button class="chip" data-act="name">${esc(T.rename)}</button>
+    <div class="chips"><button class="chip" data-act="line">${esc(T.adjust)}</button>
+      <button class="chip" data-act="start">${esc(T.start)}</button><button class="chip" data-act="name">${esc(T.rename)}</button>
       <button class="chip" data-act="del">${esc(T.del)}</button></div>
   </div><main><div class="card">${rows || `<div class="empty">${esc(T.noTx)}</div>`}</div></main>`;
 }
@@ -131,6 +133,8 @@ $('#app').addEventListener('click', async e => {
   else if (b.dataset.act === 'pin') { await askPin(); render(); }
   else if (b.dataset.act === 'lang') { await askLang(); render(); }
   else if (b.dataset.act === 'start') { await askStart(view.id); render(); }
+  else if (b.dataset.act === 'line') { await askLine(view.id); render(); }
+  else if (b.dataset.line) { await removeLine(view.id, b.dataset.line); render(); }
   else if (b.dataset.act === 'name') { await askName(view.id, false); render(); }
   else if (b.dataset.act === 'del') await removeAcc(view.id);
 });
@@ -189,6 +193,33 @@ async function askStart(id) {
   [{ label: T.later, value: 0 }, { label: T.save, value: 1, cls: 'main',
     check: f => (Number.isNaN(S.parseTyped(f.amt)) ? T.needAmount(ex) : !S.parseDate(f.date) ? T.needDate : null) }]);
   if (r && r.value) { S.setStart(a, S.parseTyped(r.form.amt), S.parseDate(r.form.date)); save(); }
+}
+
+// A line typed on the account page (Amount +/−), or a ticket: `got` = what was read off the photo, and the sheet asks which account paid.
+async function askLine(id, got) {
+  const ids = id ? [id] : Object.keys(store.accounts), two = { minimumFractionDigits: 2 };
+  const ex = new Intl.NumberFormat(LOC, two).format(12.5);
+  const radio = (name, v, text, on) => `<label class="opt"><input type="radio" name="${name}" value="${esc(v)}"${on ? ' checked' : ''}>${esc(text)}</label>`;
+  const r = await sheet(`<h3>${esc(id ? T.adjTitle(store.accounts[id].name) : T.paidFrom)}</h3>
+    ${got ? `<p>${esc(got.cents > 0 ? T.ticketRead : T.ticketNone)}</p>` : ''}
+    ${id ? radio('dir', 'out', T.out, true) + radio('dir', 'in', T.in) : ids.map((k, i) => radio('acc', k, store.accounts[k].name, !i)).join('')}
+    <label>${esc(T.amt)}</label><input type="text" name="amt" inputmode="decimal" placeholder="${esc(ex)}" autocomplete="off"
+      value="${got && got.cents > 0 ? esc(new Intl.NumberFormat(LOC, two).format(got.cents / 100)) : ''}">
+    <label>${esc(T.what)}</label><input type="text" name="text" maxlength="40" autocomplete="off" value="${esc(got ? got.shop : '')}">
+    <label>${esc(T.date)}</label><input type="date" name="date" value="${today()}">`,
+  [{ label: T.cancel, value: 0 }, { label: id ? T.save : T.subtract, value: 1, cls: 'main',
+    check: f => (!(Math.abs(S.parseTyped(f.amt)) > 0) ? T.needAmount(ex) : !S.parseDate(f.date) ? T.needDate : null) }]);
+  if (!r || !r.value) return;
+  const c = Math.abs(S.parseTyped(r.form.amt));
+  S.addLine(store.accounts[id || r.form.acc], r.form.dir === 'in' ? c : -c, S.parseDate(r.form.date), r.form.text.trim() || (got ? T.ticketBtn : T.handBtn));
+  save();
+}
+
+async function removeLine(id, key) {
+  const x = store.accounts[id].txs[key];
+  const r = await sheet(`<h3>${esc(T.delLine)}</h3><p>${esc(`${x.text} · ${day(x.date)} · ${money(x.cents, store.accounts[id].cur)}`)}</p>`,
+  [{ label: T.cancel, value: 0 }, { label: T.del, value: 1, cls: 'danger' }]);
+  if (r && r.value) { delete store.accounts[id].txs[key]; save(); }
 }
 
 async function askPin() {
@@ -281,6 +312,15 @@ $('#handbtn').addEventListener('click', async () => {
   const a = store.accounts['h' + Date.now()] = { name: r.form.name.trim(), cur: r.form.cur, anchor: null, txs: {} };
   S.setStart(a, S.parseTyped(r.form.amt), S.parseDate(r.form.date));
   save(); render();
+});
+// Ticket: the phone's own camera app takes the photo (so BankOnMe needs no camera permission), then the sheet asks which account paid.
+$('#ticketbtn').addEventListener('click', () => (Object.keys(store.accounts).length ? $('#shot').click() : toast(T.noAccYet)));
+$('#shot').addEventListener('change', async e => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file || !$('#lock').hidden) return;
+  await askLine(null, { cents: NaN, shop: '' });
+  render();
 });
 // Files shared from another app (Main.take reads them, base64): they wait for the code, then the user says yes or no.
 let incoming = null;

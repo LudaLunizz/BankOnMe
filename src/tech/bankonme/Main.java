@@ -10,6 +10,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Parcelable;
+import android.provider.MediaStore;
 import android.provider.OpenableColumns;
 import android.util.Base64;
 import android.webkit.ValueCallback;
@@ -47,11 +48,16 @@ public class Main extends Activity {
             public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
                 if (pick != null) pick.onReceiveValue(null);
                 pick = cb;
-                // */*: banks label CSV files with many MIME types (text/csv, text/comma-separated-values, application/vnd.ms-excel, ...)
-                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
-                        .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                boolean photo = p.getAcceptTypes().length > 0 && p.getAcceptTypes()[0].startsWith("image/");
+                Intent i;
+                if (photo) { // a ticket: the phone's camera app takes it and writes it into Shot (Android lends it write access to that one file)
+                    Shot.file(Main.this).delete();
+                    i = new Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, Shot.URI);
+                } else // */*: banks label CSV files with many MIME types (text/csv, text/comma-separated-values, application/vnd.ms-excel, ...)
+                    i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                            .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
                 try {
-                    startActivityForResult(i, 1);
+                    startActivityForResult(i, photo ? 2 : 1);
                 } catch (ActivityNotFoundException e) {
                     pick = null;
                     return false;
@@ -136,9 +142,11 @@ public class Main extends Activity {
 
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
-        if (req != 1 || pick == null) return;
+        if ((req != 1 && req != 2) || pick == null) return;
         Uri[] r = null;
-        if (res == RESULT_OK && data != null) {
+        if (req == 2) {
+            if (res == RESULT_OK && Shot.file(this).length() > 0) r = new Uri[] { Shot.URI };
+        } else if (res == RESULT_OK && data != null) {
             ClipData c = data.getClipData();
             if (c != null) {
                 r = new Uri[c.getItemCount()];
@@ -152,7 +160,9 @@ public class Main extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
-        if (pick == null) web.evaluateJavascript("lock()", null); // back to the PIN whenever the app leaves the screen
+        if (pick != null) return; // the picker or camera is open on top of us
+        web.evaluateJavascript("lock()", null); // back to the PIN whenever the app leaves the screen
+        Shot.file(this).delete(); // and no ticket photo left behind
     }
 
     @Override

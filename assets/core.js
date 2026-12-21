@@ -193,18 +193,40 @@ function add(store, part, id = part.account, name) {
   let added = 0;
   for (const t of part.txs) if (!acc.txs[t.key]) { acc.txs[t.key] = { date: t.date, cents: t.cents, text: t.text }; added++; }
   const a = part.anchor, s = acc.anchor;
-  // A later export of the same day holds more lines; an older re-import must not roll the balance back.
-  if (a && (!s || a.date > s.date || (a.date === s.date && a.n >= s.n))) acc.anchor = a;
+  // A later export of the same day holds more lines; an older re-import or the same file again must not roll the balance back
+  // (nor drop the lines typed since: see addLine).
+  if (a && (!s || a.date > s.date || (a.date === s.date && a.n > s.n))) acc.anchor = { ...a, at: Date.now() };
   return added;
 }
 
 // Balance the user read in the bank app at home, at the end of `date` (booked balance, not "available").
-function setStart(acc, cents, date) { acc.anchor = { date, cents, n: 0 }; }
+function setStart(acc, cents, date) { acc.anchor = { date, cents, n: 0, at: Date.now() }; }
 
-// Estimated balance of one account = anchor + every line booked after the anchor's day. null until there is an anchor.
+// A line the user adds by hand or from a ticket photo (cents < 0 = spent). It counts when it is dated after the anchor's day, or was
+// added after the anchor was set: a ticket of today counts on top of a balance read this morning, not on top of one read tonight.
+function addLine(acc, cents, date, text) {
+  const at = Date.now();
+  acc.txs['m' + at] = { date, cents, text, at };
+}
+
+// The total on a receipt, from the text the phone read off the photo: the last amount on the first line that names the total (TOTAAL,
+// SUMME, A PAYER, ...), else on the first card payment line, else a subtotal, else the largest amount. NaN if there is no amount.
+// OCR reads O for 0 now and then, hence t[o0]t.
+const TICKET = [/(?<!sub ?|sous-? ?)t[o0]ta[a]?l|te betalen|net a payer|a payer|zu zahlen|(?<!zwischen)summe|gesamt|amount due|balance due|a pagar/,
+  /bancontact|payconiq|maestro|visa|mastercard|betaald|paid|card|carte|tarjeta/, /sub ?t[o0]tal|s[o0]us-? ?t[o0]tal|zwischensumme/];
+function ticketTotal(text) {
+  // 23,45 · 23.45 · 1.234,56 · 1 234,56 · "23, 45"; not dates like 21.12.26 or percentages
+  const lines = text.split('\n').map(l => ({ t: norm(l), cents: [...l.matchAll(/(?<![\d.,])(\d{1,3}(?:[ .]\d{3})+|\d+) ?[.,] ?(\d{2})(?![\d%]|[.,]\d)/g)]
+    .map(m => Number(m[1].replace(/[ .]/g, '') + m[2])) })).filter(l => l.cents.length);
+  for (const re of TICKET) { const l = lines.find(x => re.test(x.t)); if (l) return l.cents[l.cents.length - 1]; }
+  return lines.length ? Math.max(...lines.flatMap(l => l.cents)) : NaN;
+}
+
+// Estimated balance of one account = anchor + every line booked after the anchor's day (+ lines typed after it was set). null until
+// there is an anchor.
 function estimate(acc) {
   if (!acc.anchor) return null;
-  const all = Object.values(acc.txs), after = all.filter(t => t.date > acc.anchor.date);
+  const all = Object.values(acc.txs), after = all.filter(t => t.date > acc.anchor.date || t.at > (acc.anchor.at || 0));
   const asOf = all.reduce((m, t) => (t.date > m ? t.date : m), acc.anchor.date);
   return { cents: acc.anchor.cents + after.reduce((s, t) => s + t.cents, 0), asOf, after };
 }
@@ -220,5 +242,5 @@ function total(store) {
   return asOf.length ? { sums, asOf: asOf.sort()[0], missing: accs.length - asOf.length } : null;
 }
 
-const Saldo = { decode, parse, add, setStart, estimate, total, empty, label, currency, idFor, parseCents, parseTyped, parseDate };
+const Saldo = { decode, parse, add, setStart, addLine, ticketTotal, estimate, total, empty, label, currency, idFor, parseCents, parseTyped, parseDate };
 if (typeof module !== 'undefined') module.exports = Saldo;
