@@ -4,11 +4,11 @@ Android app that shows an estimated balance of all your bank accounts without lo
 
 The app opens with the code **1111**. That is on purpose: it is a decoy anyone may see or film. The app holds no bank login, only the estimate you imported. You can change the code in the settings (the sliders icon at the top). Never use a real bank code there.
 
-## What's new in 0.3.7
+## What's new in 0.3.8
 
-- **Every month** on the account page: rent, bills and salary on a set day of the month. BankOnMe books each one by itself on that day (day 29 to 31 falls on the last day of a shorter month), also when the app was closed for a while. A newer CSV that reaches that day replaces it with the real line from the bank, so nothing counts twice. Tap the line under **Every month** to stop it.
+- Stopping an **Every month** line: the button now says **Stop** instead of Delete, in all five languages, and the Spanish question reads "¿Detener esta línea mensual?".
 
-0.3.6 taught **Ticket** to read a whole receipt and shows the amounts on it as buttons; 0.3.5 added **Amount +/−** and the **Ticket** button (the total read on the phone with Tesseract OCR, no internet). Still no permissions.
+0.3.7 added **Every month**: rent, bills and salary booked by themselves on a set day of the month, replaced by the real bank line when a newer CSV reaches that day. 0.3.6 taught **Ticket** to read a whole receipt; 0.3.5 added **Amount +/−** and the **Ticket** button (the total read on the phone with Tesseract OCR, no internet). Still no permissions.
 
 Older releases: see [CHANGELOG.md](CHANGELOG.md).
 
