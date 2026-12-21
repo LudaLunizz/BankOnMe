@@ -177,6 +177,29 @@ S.add(st, one(crelan));
 assert.equal(S.estimate(cre).cents, 47815 - 700);
 S.add(st, one(crelan.replace('18/12/2026;-21.85;478.15', '19/12/2026;-10.00;468.15;EUR;Bakker;;Kaartbetaling;;BE91 1030 1234 5676\n18/12/2026;-21.85;478.15')));
 assert.equal(S.estimate(cre).cents, 46815);
+
+// Monthly bills and income: booked on their day (the 31st on the last day of a shorter month), each day once, counted after the
+// anchor; a bank file that reaches that day replaces the monthly copy, so nothing counts twice.
+{
+  const acc = { name: 'Huis', cur: 'EUR', anchor: null, txs: {} };
+  S.setStart(acc, 100000, '2026-12-20');
+  S.addMonthly(acc, -80000, 1, 'Huur', '2026-12-21');
+  S.addMonthly(acc, 250000, 31, 'Loon', '2026-12-21');
+  S.addMonthly(acc, -1000, 21, 'Sport', '2026-12-21'); // due today: books today
+  const [huur, loon] = Object.values(acc.monthly);
+  assert.deepEqual(Object.values(acc.monthly).map(r => r.next), ['2027-01-01', '2026-12-31', '2026-12-21']);
+  assert.equal(S.bookMonthly(acc, '2026-12-21'), 1);
+  assert.equal(S.bookMonthly(acc, '2026-12-21'), 0);
+  assert.equal(S.estimate(acc).cents, 100000 - 1000);
+  assert.equal(S.bookMonthly(acc, '2027-03-01'), 8); // Huur 1/1 1/2 1/3, Loon 31/12 31/1 28/2, Sport 21/1 21/2
+  assert.ok(Object.values(acc.txs).some(t => t.text === 'Loon' && t.date === '2027-02-28'));
+  assert.deepEqual([huur.next, loon.next], ['2027-04-01', '2027-03-31']);
+  assert.equal(S.estimate(acc).cents, 100000 - 3 * 1000 - 3 * 80000 + 3 * 250000);
+  S.add({ accounts: { x: acc } }, { account: 'x', cur: 'EUR', txs: [{ key: 'b#1', date: '2027-02-15', cents: -500, text: 'Bakker' }],
+    anchor: { date: '2027-02-15', cents: 300000, n: 1 } });
+  assert.deepEqual(Object.values(acc.txs).filter(t => t.monthly).map(t => t.date).sort(), ['2027-02-21', '2027-02-28', '2027-03-01']);
+  assert.equal(S.estimate(acc).cents, 300000 - 1000 + 250000 - 80000);
+}
 Date.now = realNow;
 
 // The total on a receipt (text as the phone's OCR gives it).

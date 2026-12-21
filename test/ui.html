@@ -1,6 +1,6 @@
 <!doctype html>
 <meta charset="utf-8">
-<!-- Drives assets/index.html in an iframe (phone size). #a = full flow, prints PASS/FAIL in #out; #lock #start #home #acc #share #hand #line #ticket #set #gbp stop at a screen for a screenshot. -->
+<!-- Drives assets/index.html in an iframe (phone size). #a = full flow, prints PASS/FAIL in #out; #lock #start #home #acc #share #hand #line #monthly #ticket #set #gbp stop at a screen for a screenshot. -->
 <style>html, body { margin: 0; background: #000; } iframe { border: 0; width: 412px; height: 915px; display: block; } #out { position: absolute; left: -9999px; }</style>
 <script>localStorage.setItem('bankonme.lang', 'nl'); // the checks below read Dutch texts; English is checked at the end</script>
 <iframe id="f" src="../assets/index.html"></iframe>
@@ -153,6 +153,28 @@ async function run() {
   await until(() => h3() === 'Deze lijn verwijderen?', 'remove line sheet');
   btn('Verwijderen');
   await until(() => sp($('.big').textContent) === '€ 2.600,50', 'balance after removing the line: ' + sp($('.big').textContent));
+
+  // Every month: a bill due today books today, but the start balance (end of today) already holds it. Tap the monthly line to stop it
+  // (the booked line stays), then the booked line to remove it.
+  $$('.chip').find(b => b.textContent === 'Elke maand').click();
+  await until(() => h3() === 'Elke maand: Spaar', 'monthly sheet');
+  check($('#sheet input[value=out]').checked, 'bill not preselected');
+  fill('amt', '800'); fill('text', 'Huur');
+  if (phase === 'monthly') return;
+  fill('day', '40'); btn('Opslaan');
+  check($('#sheet .err').textContent === 'Kies een dag van 1 tot 31', 'day 40 accepted');
+  fill('day', String(new Date().getDate())); btn('Opslaan');
+  await until(() => $$('h2').some(e => e.textContent === 'Elke maand'), 'monthly card');
+  check($$('button.tx').filter(b => b.textContent.includes('Huur')).length === 2, 'monthly line + booked line');
+  check(sp($('.big').textContent) === '€ 2.600,50', 'bill due today counted on top of a balance for the end of today');
+  $$('button.tx').find(b => b.textContent.includes('Volgende')).click();
+  await until(() => h3() === 'Deze maandelijkse lijn stoppen?', 'stop monthly sheet');
+  btn('Verwijderen');
+  await until(() => !$$('h2').some(e => e.textContent === 'Elke maand'), 'monthly line stopped');
+  $$('button.tx').find(b => b.textContent.includes('Huur')).click();
+  await until(() => h3() === 'Deze lijn verwijderen?', 'remove booked monthly line');
+  btn('Verwijderen');
+  await until(() => !$$('.tx').some(b => b.textContent.includes('Huur')), 'booked monthly line removed');
   check(f.contentWindow.back() === true && $('.acc'), 'back home from the account');
 
   // Ticket: the camera app hands over a photo (here a made-up receipt drawn on a canvas), Tesseract reads the total and the shop,
