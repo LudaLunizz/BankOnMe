@@ -54,7 +54,7 @@ $('#pad').addEventListener('click', e => {
   entry = b.dataset.k === 'del' ? entry.slice(0, -1) : entry + b.textContent;
   dots();
   if (entry.length < 4) return;
-  if (entry === pin()) return setTimeout(() => { $('#lock').hidden = true; entry = ''; dots(); view = { page: 'home' }; render(); }, 120);
+  if (entry === pin()) return setTimeout(() => { $('#lock').hidden = true; entry = ''; dots(); view = { page: 'home' }; render(); takeShared(); }, 120);
   const d = $('#dots');
   d.classList.remove('shake'); void d.offsetWidth; d.classList.add('shake');
   $('#pinmsg').textContent = T.wrong;
@@ -266,6 +266,19 @@ $('#handbtn').addEventListener('click', async () => {
   S.setStart(a, S.parseTyped(r.form.amt), S.parseDate(r.form.date));
   save(); render();
 });
+// Files shared from another app (Main.take reads them, base64): they wait for the code, then the user says yes or no.
+let incoming = null;
+window.shared = list => { incoming = list; if ($('#lock').hidden) takeShared(); };
+async function takeShared() {
+  const list = incoming;
+  incoming = null;
+  if (!list) return;
+  const r = await sheet(`<h3>${esc(T.shareAsk(list.length))}</h3><p>${esc(list.map(f => f.name).join(', '))}</p>`,
+  [{ label: T.cancel, value: 0 }, { label: T.import, value: 1, cls: 'main' }]);
+  if (!r || !r.value) return;
+  for (const f of list.filter(f => !f.data)) await sheet(`<h3>${esc(T.notRead(f.name))}</h3><p>${esc(T.shareErr)}</p>`, [{ label: 'OK', value: 1, cls: 'main' }]);
+  await importFiles(list.filter(f => f.data).map(f => new File([Uint8Array.from(atob(f.data), c => c.charCodeAt(0))], f.name)));
+}
 $('#file').addEventListener('change', e => { const files = [...e.target.files]; e.target.value = ''; importFiles(files); });
 
 lock();

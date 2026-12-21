@@ -37,7 +37,7 @@ Older releases: see [CHANGELOG.md](CHANGELOG.md).
 ## Use
 
 1. At home, export the transactions of each account as CSV from your bank's app or website.
-2. Open BankOnMe with 1111 (or your own code), tap **Import CSV** and pick one or more files.
+2. Open BankOnMe with 1111 (or your own code), tap **Import CSV** and pick one or more files. Or share the CSV to BankOnMe from your bank app or Files app: the app asks for your code, then whether to import it.
 3. If a file has no balance column, enter the booked balance once (**Start balance**), as your bank app shows it at the end of that day. If a file names no account, the app asks which account it belongs to.
 4. Delete the CSV files afterwards (the app reminds you). They hold all your transactions, and anyone or any app that can open your files can read them. BankOnMe keeps only what it needs, inside its own app folder.
 
