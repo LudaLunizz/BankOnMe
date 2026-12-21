@@ -249,7 +249,7 @@ function bookDue() {
 async function removeLine(id, key) {
   const a = store.accounts[id], plan = a.monthly && a.monthly[key], x = plan || a.txs[key];
   const r = await sheet(`<h3>${esc(plan ? T.stopMonthly : T.delLine)}</h3><p>${esc(`${x.text} · ${plan ? T.nextOn(day(x.next)) : day(x.date)} · ${money(x.cents, a.cur)}`)}</p>`,
-  [{ label: T.cancel, value: 0 }, { label: T.del, value: 1, cls: 'danger' }]);
+  [{ label: T.cancel, value: 0 }, { label: plan ? T.stopBtn : T.del, value: 1, cls: 'danger' }]);
   if (r && r.value) { delete (plan ? a.monthly : a.txs)[key]; save(); }
 }
 
