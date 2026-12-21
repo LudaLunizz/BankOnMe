@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- No permissions at all: BankOnMe cannot reach the internet, it only reads the CSV files you pick.
+<!-- No permissions at all: BankOnMe cannot reach the internet, it only reads the CSV files you pick or share to it.
      No backup and no phone-to-phone transfer of its data either (res/xml/no_transfer.xml). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="tech.bankonme" android:versionCode="6" android:versionName="0.3.3">
@@ -7,11 +7,25 @@
     <application android:label="BankOnMe" android:icon="@mipmap/ic_launcher"
         android:allowBackup="false" android:dataExtractionRules="@xml/no_transfer"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+        <!-- singleTask: a share reaches the running app (onNewIntent), never a second copy that could save stale data over it -->
         <activity android:name=".Main" android:exported="true" android:windowSoftInputMode="adjustResize"
-            android:configChanges="orientation|screenSize|keyboardHidden">
+            android:configChanges="orientation|screenSize|keyboardHidden" android:launchMode="singleTask">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- Share a CSV from the bank app or the Files app: Android lends read access to just those files, no permission.
+                 No text/plain, so BankOnMe stays out of every link and text share. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/csv" />
+                <data android:mimeType="text/comma-separated-values" />
+                <data android:mimeType="text/x-csv" />
+                <data android:mimeType="application/csv" />
+                <data android:mimeType="application/x-csv" />
+                <data android:mimeType="application/vnd.ms-excel" />
             </intent-filter>
         </activity>
     </application>

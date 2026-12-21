@@ -1,6 +1,6 @@
 <!doctype html>
 <meta charset="utf-8">
-<!-- Drives assets/index.html in an iframe (phone size). #a = full flow, prints PASS/FAIL in #out; #lock #start #home #acc #hand #set #gbp stop at a screen for a screenshot. -->
+<!-- Drives assets/index.html in an iframe (phone size). #a = full flow, prints PASS/FAIL in #out; #lock #start #home #acc #share #hand #set #gbp stop at a screen for a screenshot. -->
 <style>html, body { margin: 0; background: #000; } iframe { border: 0; width: 412px; height: 915px; display: block; } #out { position: absolute; left: -9999px; }</style>
 <script>localStorage.setItem('bankonme.lang', 'nl'); // the checks below read Dutch texts; English is checked at the end</script>
 <iframe id="f" src="../assets/index.html"></iframe>
@@ -99,6 +99,26 @@ async function run() {
   check(!$('#lock').hidden, 'not locked after restart');
   await unlock();
   check(sp($('.big').textContent) === '€ 1.397,87' && $$('.acc').length === 3, 'data lost after restart');
+
+  // files shared from another app (Main.take hands them over as base64) wait for the code, then ask first
+  f.contentWindow.lock();
+  const b64 = s => btoa(String.fromCharCode(...new TextEncoder().encode(s)));
+  f.contentWindow.shared([{ name: 'crelan.csv', data: b64(FIX.crelan) }, { name: 'groot.csv', data: null }]);
+  check($('#veil').hidden, 'shared files asked about before the code');
+  await unlock();
+  await until(() => h3() === '2 gedeelde bestanden importeren?', 'share sheet: ' + h3());
+  check($('#sheet p').textContent === 'crelan.csv, groot.csv', 'shared file names');
+  if (phase === 'share') return;
+  btn('Importeren');
+  await until(() => h3() === 'groot.csv niet ingelezen', 'unreadable shared file');
+  btn('OK');
+  await until(() => h3() === 'Crelan: 0 nieuw', 'shared import: ' + h3());
+  btn('OK');
+  f.contentWindow.shared([{ name: 'crelan.csv', data: b64(FIX.crelan) }]);
+  await until(() => h3() === '1 gedeeld bestand importeren?', 'share while open');
+  btn('Annuleren');
+  await wait(100);
+  check($('#veil').hidden && sp($('.big').textContent) === '€ 1.397,87', 'cancelled share changed something');
 
   // an account by hand, no CSV: name and balance are needed, the balance counts in the total
   $('#handbtn').click();
