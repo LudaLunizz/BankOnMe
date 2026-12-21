@@ -4,10 +4,10 @@ Android app that shows an estimated balance of all your bank accounts without lo
 
 The app opens with the code **1111**. That is on purpose: it is a decoy anyone may see or film. The app holds no bank login, only the estimate you imported. You can change the code in the settings (the sliders icon at the top). Never use a real bank code there.
 
-## What's new in 0.3.4
+## What's new in 0.3.5
 
-- Share a CSV to BankOnMe: in your bank app or Files app, tap **Share** on the export and pick BankOnMe. The app asks for your code, then whether to import it.
-- Hold an account on the home screen to remove it. The **Delete** button on the account page still works too.
+- **Amount +/−** on an account page: subtract a payment or add money you received, at any time, without a new CSV or start balance. Tap a line you added to remove it.
+- **Ticket** (Receipt in English): photograph a receipt with your phone's camera app. BankOnMe reads the total on the phone itself (Tesseract OCR, no internet), asks which account paid, and subtracts it. You can correct the amount first. The photo is deleted when the app closes or locks. BankOnMe still has no permissions: the camera app takes the photo for it.
 
 Older releases: see [CHANGELOG.md](CHANGELOG.md).
 
@@ -25,14 +25,14 @@ Older releases: see [CHANGELOG.md](CHANGELOG.md).
 - Balance: taken from the file's balance column (Crelan, KBC, Revolut), or from a start balance you enter once (Argenta, Belfius, BNP, ING). Every line booked after it is added. Overlapping exports are merged. Refused, reverted and pending lines are skipped.
 - In Dutch, English, French, German and Spanish. It follows the phone's language; pick another under settings, **Language**.
 - A 4-digit code you can change in the settings (current code first, then the new code twice). If you forget it, the only way back in is to clear the app's data in Android's settings, which also deletes the imported data.
-- No permissions: no internet, no backup, no phone-to-phone transfer. Your data stays in the app on the phone. The app locks as soon as it leaves the screen, and Android's recent-apps view gets no screenshot of it (Android 13+).
+- No permissions: no internet, no camera, no backup, no phone-to-phone transfer. Your data stays in the app on the phone. Ticket photos are taken by the phone's own camera app, read on the phone and deleted. The app locks as soon as it leaves the screen, and Android's recent-apps view gets no screenshot of it (Android 13+).
 
 ## Install
 
-1. On your phone, download `BankOnMe-0.3.4.apk` from the [latest release](https://github.com/LudaLunizz/BankOnMe/releases/latest) and open it. Android asks you to allow installs from your browser or file manager.
+1. On your phone, download `BankOnMe-0.3.5.apk` from the [latest release](https://github.com/LudaLunizz/BankOnMe/releases/latest) and open it. Android asks you to allow installs from your browser or file manager.
 2. Optional check: compare the file with `SHA256SUMS` in the release. The APK is signed with a certificate whose SHA-256 is
    `11496498ba8d6c8370ce2fff4df03e0a743a15ae6b86f3cf91faff43325e7057`
-   (`apksigner verify --print-certs BankOnMe-0.3.4.apk`).
+   (`apksigner verify --print-certs BankOnMe-0.3.5.apk`).
 
 ## Use
 
@@ -43,6 +43,8 @@ Older releases: see [CHANGELOG.md](CHANGELOG.md).
 
 No CSV? Tap **By hand** instead, name the account and type the balance from your bank app; update it with **Start balance** when it changes.
 
+Between imports, keep the balance close: tap **Ticket** after you pay and photograph the receipt, or open the account and tap **Amount +/−**. A line you add counts on top of the balance you set before it; once a newer CSV or start balance comes in, that balance already holds the payment, so the line stops counting.
+
 Import the new exports every day or so. Lines you already imported are recognised and not counted twice.
 
 ## Build and test
@@ -50,14 +52,15 @@ Import the new exports every day or so. Lines you already imported are recognise
 You need the Android SDK (build-tools 36.1.0, platform android-36; `ANDROID_HOME`, default `~/Android/sdk`), a JDK 17, Node.js and Python 3. You do not need Gradle. The UI test also needs Playwright's `chrome-headless-shell` (`npx playwright install chromium-headless-shell`); set `CHROME` to use another headless Chrome.
 
 - `./build.sh` runs the tests, then builds `dist/BankOnMe-<version>.apk`. On its first run it makes a signing key in `~/.config/bankonme-release/`.
-- `test/run.sh` runs the engine self-check and the UI flow in headless Chromium, then saves screenshots in `screenshots/`.
+- `test/run.sh` runs the engine self-check and the UI flow in headless Chromium, then saves screenshots in `screenshots/`. The first time it runs `./ocr.sh`, which downloads the receipt reader (Tesseract, pinned versions checked by SHA-256) into `assets/ocr/`; that needs `curl` and an internet connection.
 - `node test/try.js [--start ACCOUNT=1234,56@2026-12-18]... FILE.csv...` runs your own exports through the engine on a PC. Keep them in `test/real/`; that folder is ignored by git.
 
 Files:
 
 - `assets/core.js`: the CSV engine.
 - `assets/index.html` and `assets/app.js`: the screens.
-- `src/tech/bankonme/Main.java`: the WebView shell (file picker, lock on pause, back).
+- `src/tech/bankonme/Main.java`: the WebView shell (file picker, camera hand-off, lock on pause, back). `Shot.java`: the one file the camera app may write the ticket photo to.
+- `assets/ocr/`: Tesseract and its English model, made by `./ocr.sh` (not in git).
 - `test/`: made-up exports and the tests.
 
 ## License
@@ -65,3 +68,5 @@ Files:
 Copyright © 2026 LudaLunizz.
 
 BankOnMe is licensed under the GNU General Public License v3.0 only (GPL-3.0-only, see [LICENSE](LICENSE)). It comes with no warranty. The balance it shows is an estimate, not your bank's figure.
+
+The receipt reader in the app is Tesseract OCR (Apache-2.0) with its English model; see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

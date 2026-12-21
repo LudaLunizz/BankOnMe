@@ -211,9 +211,9 @@ function addLine(acc, cents, date, text) {
 
 // The total on a receipt, from the text the phone read off the photo: the last amount on the first line that names the total (TOTAAL,
 // SUMME, A PAYER, ...), else on the first card payment line, else a subtotal, else the largest amount. NaN if there is no amount.
-// OCR reads O for 0 now and then, hence t[o0]t.
-const TICKET = [/(?<!sub ?|sous-? ?)t[o0]ta[a]?l|te betalen|net a payer|a payer|zu zahlen|(?<!zwischen)summe|gesamt|amount due|balance due|a pagar/,
-  /bancontact|payconiq|maestro|visa|mastercard|betaald|paid|card|carte|tarjeta/, /sub ?t[o0]tal|s[o0]us-? ?t[o0]tal|zwischensumme/];
+// OCR reads O for 0 now and then (t[o0]t), and "SOUS -TOTAL" for SOUS-TOTAL.
+const TICKET = [/(?<!sub[ -]*|s[o0]us[ -]*)t[o0]ta[a]?l|te betalen|net a payer|a payer|zu zahlen|(?<!zwischen)summe|gesamt|amount due|balance due|a pagar/,
+  /bancontact|payconiq|maestro|visa|mastercard|betaald|paid|card|carte|tarjeta/, /sub[ -]*t[o0]ta|s[o0]us[ -]*t[o0]tal|zwischensumme/];
 function ticketTotal(text) {
   // 23,45 · 23.45 · 1.234,56 · 1 234,56 · "23, 45"; not dates like 21.12.26 or percentages
   const lines = text.split('\n').map(l => ({ t: norm(l), cents: [...l.matchAll(/(?<![\d.,])(\d{1,3}(?:[ .]\d{3})+|\d+) ?[.,] ?(\d{2})(?![\d%]|[.,]\d)/g)]

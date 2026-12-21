@@ -313,15 +313,50 @@ $('#handbtn').addEventListener('click', async () => {
   S.setStart(a, S.parseTyped(r.form.amt), S.parseDate(r.form.date));
   save(); render();
 });
-// Ticket: the phone's own camera app takes the photo (so BankOnMe needs no camera permission), then the sheet asks which account paid.
+// Ticket: the phone's own camera app takes the photo (so BankOnMe needs no camera permission), Tesseract reads it here on the phone,
+// then the sheet shows the total and asks which account paid.
 $('#ticketbtn').addEventListener('click', () => (Object.keys(store.accounts).length ? $('#shot').click() : toast(T.noAccYet)));
 $('#shot').addEventListener('change', async e => {
   const file = e.target.files[0];
   e.target.value = '';
   if (!file || !$('#lock').hidden) return;
-  await askLine(null, { cents: NaN, shop: '' });
+  toast(T.reading);
+  await new Promise(r => setTimeout(r, 60)); // let the toast show: reading blocks the page for a few seconds
+  let got = { cents: NaN, shop: '' };
+  try {
+    const text = await readTicket(file);
+    got = { cents: S.ticketTotal(text), shop: (text.split('\n').map(l => l.trim()).find(l => /\p{L}{3}/u.test(l)) || '').slice(0, 40) };
+  } catch (err) { /* unreadable photo: the user types the amount */ }
+  $('#toast').hidden = true;
+  if (!$('#lock').hidden) return; // locked while reading
+  await askLine(null, got);
   render();
 });
+
+// Tesseract (assets/ocr, 7 MB) loads on the first ticket only. Script tags, since fetch() cannot read file:///android_asset.
+let ocr = null;
+const script = src => new Promise((ok, no) => document.head.append(Object.assign(document.createElement('script'), { src, onload: ok, onerror: no })));
+async function readTicket(file) {
+  ocr = ocr || (async () => {
+    await script('ocr/eng.js');
+    await script('ocr/tesseract-core.js');
+    const M = await TesseractCore(), gz = Uint8Array.from(atob(OCR_ENG), c => c.charCodeAt(0));
+    M.FS.writeFile('/eng.traineddata', new Uint8Array(await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()));
+    const api = new M.TessBaseAPI();
+    if (api.Init(null, 'eng', 1)) throw new Error('OCR init failed');
+    return { M, api };
+  })().catch(err => { ocr = null; throw err; });
+  const { M, api } = await ocr;
+  // A phone photo is 12 MP or more: 2000 px on the long side reads as well and much faster. The bitmap comes upright (EXIF).
+  const bmp = await createImageBitmap(file), k = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+  const c = Object.assign(document.createElement('canvas'), { width: Math.round(bmp.width * k), height: Math.round(bmp.height * k) });
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  bmp.close();
+  M.FS.writeFile('/input', new Uint8Array(await (await new Promise(r => c.toBlob(r, 'image/png'))).arrayBuffer()));
+  api.SetImageFile(1, 0);
+  api.Recognize(null);
+  return api.GetUTF8Text();
+}
 // Files shared from another app (Main.take reads them, base64): they wait for the code, then the user says yes or no.
 let incoming = null;
 window.shared = list => { incoming = list; if ($('#lock').hidden) takeShared(); };
