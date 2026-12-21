@@ -54,7 +54,7 @@ $('#pad').addEventListener('click', e => {
   entry = b.dataset.k === 'del' ? entry.slice(0, -1) : entry + b.textContent;
   dots();
   if (entry.length < 4) return;
-  if (entry === pin()) return setTimeout(() => { $('#lock').hidden = true; entry = ''; dots(); view = { page: 'home' }; render(); takeShared(); }, 120);
+  if (entry === pin()) return setTimeout(() => { $('#lock').hidden = true; entry = ''; dots(); view = { page: 'home' }; bookDue(); render(); takeShared(); }, 120);
   const d = $('#dots');
   d.classList.remove('shake'); void d.offsetWidth; d.classList.add('shake');
   $('#pinmsg').textContent = T.wrong;
@@ -99,16 +99,18 @@ function accountPage(id) {
   let last = '', rows = '';
   for (const [k, x] of Object.entries(a.txs).sort((p, q) => byDate(p[1], q[1]))) {
     if (x.date !== last) { rows += `<div class="day">${esc(day(x.date, { ...LONG, year: 'numeric' }))}</div>`; last = x.date; }
-    rows += txRow(x, x.text.split(' | ').slice(1).join(' · '), a.cur, x.at && k);
+    rows += txRow(x, x.text.split(' | ').slice(1).join(' · '), a.cur, (x.at || x.monthly) && k);
   }
+  const plans = Object.entries(a.monthly || {}).map(([k, x]) => txRow(x, T.nextOn(day(x.next)), a.cur, k)).join('');
   return `<div class="band">${topBar(true)}
     <div class="label">${esc(a.name)}${mask(id) ? ' · ' + esc(mask(id)) : ''}</div>
     <div class="big">${e ? eur(e.cents, a.cur) : noBal(a.cur)}</div>
     <div class="asof">${esc(e ? T.estUpto(day(e.asOf, LONG), money(a.anchor.cents, a.cur), day(a.anchor.date)) : T.noStart)}</div>
-    <div class="chips"><button class="chip" data-act="line">${esc(T.adjust)}</button>
+    <div class="chips"><button class="chip" data-act="line">${esc(T.adjust)}</button><button class="chip" data-act="monthly">${esc(T.monthly)}</button>
       <button class="chip" data-act="start">${esc(T.start)}</button><button class="chip" data-act="name">${esc(T.rename)}</button>
       <button class="chip" data-act="del">${esc(T.del)}</button></div>
-  </div><main><div class="card">${rows || `<div class="empty">${esc(T.noTx)}</div>`}</div></main>`;
+  </div><main>${plans ? `<div class="card"><h2>${esc(T.monthly)}</h2>${plans}</div>` : ''}
+    <div class="card">${rows || `<div class="empty">${esc(T.noTx)}</div>`}</div></main>`;
 }
 
 function setPage() {
@@ -134,6 +136,7 @@ $('#app').addEventListener('click', async e => {
   else if (b.dataset.act === 'lang') { await askLang(); render(); }
   else if (b.dataset.act === 'start') { await askStart(view.id); render(); }
   else if (b.dataset.act === 'line') { await askLine(view.id); render(); }
+  else if (b.dataset.act === 'monthly') { await askMonthly(view.id); render(); }
   else if (b.dataset.line) { await removeLine(view.id, b.dataset.line); render(); }
   else if (b.dataset.act === 'name') { await askName(view.id, false); render(); }
   else if (b.dataset.act === 'del') await removeAcc(view.id);
@@ -195,11 +198,12 @@ async function askStart(id) {
   if (r && r.value) { S.setStart(a, S.parseTyped(r.form.amt), S.parseDate(r.form.date)); save(); }
 }
 
+const radio = (name, v, text, on) => `<label class="opt"><input type="radio" name="${name}" value="${esc(v)}"${on ? ' checked' : ''}>${esc(text)}</label>`;
+
 // A line typed on the account page (Amount +/−), or a ticket: `got` = what was read off the photo, and the sheet asks which account paid.
 async function askLine(id, got) {
   const ids = id ? [id] : Object.keys(store.accounts), two = { minimumFractionDigits: 2 };
   const ex = new Intl.NumberFormat(LOC, two).format(12.5);
-  const radio = (name, v, text, on) => `<label class="opt"><input type="radio" name="${name}" value="${esc(v)}"${on ? ' checked' : ''}>${esc(text)}</label>`;
   const fmt = c => new Intl.NumberFormat(LOC, two).format(c / 100);
   const shown = sheet(`<h3>${esc(id ? T.adjTitle(store.accounts[id].name) : T.paidFrom)}</h3>
     ${got ? `<p>${esc(got.cents > 0 ? T.ticketRead : T.ticketNone)}</p>` : ''}
@@ -219,11 +223,34 @@ async function askLine(id, got) {
   save();
 }
 
+// A bill or income on the same day every month (Every month): booked by itself from that day on, see bookMonthly.
+async function askMonthly(id) {
+  const a = store.accounts[id], ex = new Intl.NumberFormat(LOC, { minimumFractionDigits: 2 }).format(12.5);
+  const r = await sheet(`<h3>${esc(T.monthlyTitle(a.name))}</h3><p>${esc(T.monthlyHelp)}</p>
+    ${radio('dir', 'out', T.bill, true) + radio('dir', 'in', T.income)}
+    <label>${esc(T.amt)}</label><input type="text" name="amt" inputmode="decimal" placeholder="${esc(ex)}" autocomplete="off">
+    <label>${esc(T.what)}</label><input type="text" name="text" maxlength="40" autocomplete="off">
+    <label>${esc(T.dayOf)}</label><input type="text" name="day" inputmode="numeric" maxlength="2" autocomplete="off" value="${+today().slice(8)}">`,
+  [{ label: T.cancel, value: 0 }, { label: T.save, value: 1, cls: 'main',
+    check: f => (!(Math.abs(S.parseTyped(f.amt)) > 0) ? T.needAmount(ex) : !/^([1-9]|0[1-9]|[12]\d|3[01])$/.test(f.day.trim()) ? T.needDay : null) }]);
+  if (!r || !r.value) return;
+  const c = Math.abs(S.parseTyped(r.form.amt));
+  S.addMonthly(a, r.form.dir === 'in' ? c : -c, +r.form.day, r.form.text.trim() || T.monthly, today());
+  bookDue();
+}
+// Books the monthly lines that came due since the app was last opened.
+function bookDue() {
+  let n = 0;
+  for (const a of Object.values(store.accounts)) n += S.bookMonthly(a, today());
+  if (n) save();
+}
+
+// A typed or monthly line on the account page, or a monthly bill/income itself (`key` in acc.monthly): stopping it keeps the booked lines.
 async function removeLine(id, key) {
-  const x = store.accounts[id].txs[key];
-  const r = await sheet(`<h3>${esc(T.delLine)}</h3><p>${esc(`${x.text} · ${day(x.date)} · ${money(x.cents, store.accounts[id].cur)}`)}</p>`,
+  const a = store.accounts[id], plan = a.monthly && a.monthly[key], x = plan || a.txs[key];
+  const r = await sheet(`<h3>${esc(plan ? T.stopMonthly : T.delLine)}</h3><p>${esc(`${x.text} · ${plan ? T.nextOn(day(x.next)) : day(x.date)} · ${money(x.cents, a.cur)}`)}</p>`,
   [{ label: T.cancel, value: 0 }, { label: T.del, value: 1, cls: 'danger' }]);
-  if (r && r.value) { delete store.accounts[id].txs[key]; save(); }
+  if (r && r.value) { delete (plan ? a.monthly : a.txs)[key]; save(); }
 }
 
 async function askPin() {

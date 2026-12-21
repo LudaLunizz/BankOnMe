@@ -178,7 +178,8 @@ function newestBalance(txs) {
   return { date: newest.date, cents: newest.bal, n: b.filter(t => t.date === newest.date).length };
 }
 
-// Store: {accounts: {id: {name, cur, anchor: {date, cents, n} | null, txs: {key: {date, cents, text}}}}}. JSON-safe, kept on the phone only.
+// Store: {accounts: {id: {name, cur, anchor: {date, cents, n} | null, txs: {key: {date, cents, text}}, monthly?: {key: {day, cents, text,
+// next}}}}}. JSON-safe, kept on the phone only.
 const empty = () => ({ accounts: {} });
 const currency = acc => acc.cur || 'EUR'; // stores from before 0.3 have no currency: all euro
 // The same account name in another currency (Revolut calls every pocket "Current") stays apart as "Current GBP".
@@ -196,7 +197,30 @@ function add(store, part, id = part.account, name) {
   // A later export of the same day holds more lines; an older re-import or the same file again must not roll the balance back
   // (nor drop the lines typed since: see addLine).
   if (a && (!s || a.date > s.date || (a.date === s.date && a.n > s.n))) acc.anchor = { ...a, at: Date.now() };
+  // The file holds the real bills and income up to its newest day, so the monthly copies of those days go (no double count).
+  // shortcut: a bill the bank books a few days late drops out until the next export holds it; match by amount if that bites.
+  const upTo = part.txs.reduce((m, t) => (t.date > m ? t.date : m), '');
+  for (const [k, t] of Object.entries(acc.txs)) if (t.monthly && t.date <= upTo) delete acc.txs[k];
   return added;
+}
+
+// Monthly bills (cents < 0) and income on a set day; day 29-31 falls on the last day of a shorter month. `next` = the next date to book.
+const onDay = (y, m, d) => new Date(Date.UTC(y, m, Math.min(d, new Date(Date.UTC(y, m + 1, 0)).getUTCDate()))).toISOString().slice(0, 10);
+function addMonthly(acc, cents, day, text, today) {
+  const [y, m] = today.split('-').map(Number), here = onDay(y, m - 1, day);
+  (acc.monthly || (acc.monthly = {}))['r' + Date.now()] = { day, cents, text, next: here >= today ? here : onDay(y, m, day) };
+}
+// Books every monthly line due up to `today` as a normal line: it counts when dated after the anchor's day, like a line from a file.
+function bookMonthly(acc, today) {
+  let n = 0;
+  for (const [id, r] of Object.entries(acc.monthly || {})) {
+    for (; r.next <= today; n++) {
+      acc.txs[id + '|' + r.next] = { date: r.next, cents: r.cents, text: r.text, monthly: id };
+      const [y, m] = r.next.split('-').map(Number);
+      r.next = onDay(y, m, r.day); // m is 1-based: this is the month after
+    }
+  }
+  return n;
 }
 
 // Balance the user read in the bank app at home, at the end of `date` (booked balance, not "available").
@@ -289,5 +313,5 @@ function total(store) {
   return asOf.length ? { sums, asOf: asOf.sort()[0], missing: accs.length - asOf.length } : null;
 }
 
-const Saldo = { decode, parse, add, setStart, addLine, ticketTotal, ticketAmounts, paperBox, estimate, total, empty, label, currency, idFor, parseCents, parseTyped, parseDate };
+const Saldo = { decode, parse, add, setStart, addLine, addMonthly, bookMonthly, ticketTotal, ticketAmounts, paperBox, estimate, total, empty, label, currency, idFor, parseCents, parseTyped, parseDate };
 if (typeof module !== 'undefined') module.exports = Saldo;

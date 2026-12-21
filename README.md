@@ -47,6 +47,8 @@ No CSV? Tap **By hand** instead, name the account and type the balance from your
 
 Between imports, keep the balance close: tap **Ticket** after you pay and photograph the receipt, or open the account and tap **Amount +/−**. A line you add counts on top of the balance you set before it; once a newer CSV or start balance comes in, that balance already holds the payment, so the line stops counting.
 
+Rent, bills, salary: open the account, tap **Every month** and give the amount and the day of the month. BankOnMe books it by itself on that day each month (day 29 to 31 falls on the last day of a shorter month). A newer CSV that reaches that day replaces it with the real line from the bank. Tap the line under **Every month** to stop it.
+
 Import the new exports every day or so. Lines you already imported are recognised and not counted twice.
 
 ## Build and test
