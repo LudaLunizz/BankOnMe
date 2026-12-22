@@ -10,7 +10,12 @@
 const phase = location.hash.slice(1) || 'a', f = document.getElementById('f');
 const out = s => (document.getElementById('out').textContent = s);
 const wait = ms => new Promise(r => setTimeout(r, ms));
-async function until(fn, what, ms = 4000) { for (let t = 0; t < ms; t += 25) { if (fn()) return; await wait(25); } throw new Error('timeout: ' + what); }
+// The test browser's clock jumps ahead whenever the page only waits (--virtual-time-budget, ~11 s per real ms), so a loop of timers gave
+// up after a few real ms while the OCR worked off the main thread (the ticket step failed ~2 runs in 5). A fetch takes real time.
+async function until(fn, what, ms = 4000) {
+  for (let t = 0; t < ms; t += 25) { if (fn()) return; await wait(25); await fetch('ui.html', { method: 'HEAD', cache: 'no-store' }); }
+  throw new Error('timeout: ' + what);
+}
 const check = (c, m) => { if (!c) throw new Error(m); };
 const $ = s => f.contentDocument.querySelector(s), $$ = s => [...f.contentDocument.querySelectorAll(s)];
 const key = k => $$('#pad button').find(b => b.textContent === k).click();
@@ -175,6 +180,16 @@ async function run() {
   await until(() => h3() === 'Deze lijn verwijderen?', 'remove booked monthly line');
   btn('Verwijderen');
   await until(() => !$$('.tx').some(b => b.textContent.includes('Huur')), 'booked monthly line removed');
+  // a bill that is not due yet is saved at once, not only once something else saves
+  $$('.chip').find(b => b.textContent === 'Elke maand').click();
+  await until(() => h3() === 'Elke maand: Spaar', 'monthly sheet for a later day');
+  fill('amt', '10'); fill('text', 'Sport'); fill('day', String(new Date().getDate() % 28 + 1)); btn('Opslaan'); // never today
+  await until(() => $$('h2').some(e => e.textContent === 'Elke maand'), 'monthly card for a later day');
+  check(/"Sport"/.test(f.contentWindow.localStorage.getItem('bankonme')), 'monthly line not due yet was not saved');
+  $$('button.tx').find(b => b.textContent.includes('Volgende')).click();
+  await until(() => h3() === 'Deze maandelijkse lijn stoppen?', 'stop the later monthly line');
+  btn('Stoppen');
+  await until(() => !$$('h2').some(e => e.textContent === 'Elke maand'), 'later monthly line stopped');
   check(f.contentWindow.back() === true && $('.acc'), 'back home from the account');
 
   // Ticket: the camera app hands over a photo (here a made-up receipt drawn on a canvas), Tesseract reads the total and the shop,
@@ -269,9 +284,12 @@ async function run() {
   check($$('.tx').some(e => /Coffee Place.*-£3\.10/.test(sp(e.textContent))), 'recent line in pound');
   if (phase === 'gbp') return;
 
-  // lock hides everything
+  // lock hides everything, also in the middle of an import that still has questions to ask (the next one must not open on top)
+  await upload([['belfius.csv', FIX.belfius]]);
+  await until(() => h3() === 'New account', 'name sheet Belfius');
   f.contentWindow.lock();
-  check(!$('#lock').hidden && $('#app').innerHTML === '' && $('#dock').hidden, 'lock');
+  await wait(100);
+  check(!$('#lock').hidden && $('#veil').hidden && $('#app').innerHTML === '' && $('#dock').hidden, 'lock: ' + h3());
 }
 
 let started = false;

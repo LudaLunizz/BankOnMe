@@ -121,6 +121,7 @@ function setPage() {
 }
 
 function render() {
+  if (!$('#lock').hidden) return; // a flow the lock cut short must not draw the page again behind the lock screen
   if (view.page === 'acc' && !store.accounts[view.id]) view = { page: 'home' };
   $('#dock').hidden = view.page !== 'home';
   $('#app').innerHTML = view.page === 'acc' ? accountPage(view.id) : view.page === 'set' ? setPage() : homePage();
@@ -138,7 +139,7 @@ $('#app').addEventListener('click', async e => {
   else if (b.dataset.act === 'line') { await askLine(view.id); render(); }
   else if (b.dataset.act === 'monthly') { await askMonthly(view.id); render(); }
   else if (b.dataset.line) { await removeLine(view.id, b.dataset.line); render(); }
-  else if (b.dataset.act === 'name') { await askName(view.id, false); render(); }
+  else if (b.dataset.act === 'name') { await askName(view.id, /* isNew = */ false); render(); }
   else if (b.dataset.act === 'del') await removeAcc(view.id);
 });
 
@@ -168,6 +169,8 @@ window.back = () => {
 // ---- sheets: a bottom panel that resolves to {value, form}, or null when closed ----
 function sheet(html, buttons) {
   if (sheetDone) sheetDone(null);
+  // Locked in the middle of a flow (an import asks several things): the rest asks nothing, it would show on top of the lock screen.
+  if (!$('#lock').hidden) return Promise.resolve(null);
   const box = $('#sheet');
   box.innerHTML = html + `<div class="err"></div><div class="btns">${buttons.map((b, i) =>
     `<button type="button" data-i="${i}" class="${b.cls || ''}">${esc(b.label)}</button>`).join('')}</div>`;
@@ -207,7 +210,7 @@ async function askLine(id, got) {
   const fmt = c => new Intl.NumberFormat(LOC, two).format(c / 100);
   const shown = sheet(`<h3>${esc(id ? T.adjTitle(store.accounts[id].name) : T.paidFrom)}</h3>
     ${got ? `<p>${esc(got.cents > 0 ? T.ticketRead : T.ticketNone)}</p>` : ''}
-    ${id ? radio('dir', 'out', T.out, true) + radio('dir', 'in', T.in) : ids.map((k, i) => radio('acc', k, store.accounts[k].name, !i)).join('')}
+    ${id ? radio('dir', 'out', T.out, /* on = */ true) + radio('dir', 'in', T.in) : ids.map((k, i) => radio('acc', k, store.accounts[k].name, !i)).join('')}
     <label>${esc(T.amt)}</label><input type="text" name="amt" inputmode="decimal" placeholder="${esc(ex)}" autocomplete="off"
       value="${got && got.cents > 0 ? esc(fmt(got.cents)) : ''}">
     ${got && got.amounts.length > 1 ? `<div class="chips">${got.amounts.map(c => `<button type="button" class="chip" data-amt="${esc(fmt(c))}">${esc(fmt(c))}</button>`).join('')}</div>` : ''}
@@ -227,7 +230,7 @@ async function askLine(id, got) {
 async function askMonthly(id) {
   const a = store.accounts[id], ex = new Intl.NumberFormat(LOC, { minimumFractionDigits: 2 }).format(12.5);
   const r = await sheet(`<h3>${esc(T.monthlyTitle(a.name))}</h3><p>${esc(T.monthlyHelp)}</p>
-    ${radio('dir', 'out', T.bill, true) + radio('dir', 'in', T.income)}
+    ${radio('dir', 'out', T.bill, /* on = */ true) + radio('dir', 'in', T.income)}
     <label>${esc(T.amt)}</label><input type="text" name="amt" inputmode="decimal" placeholder="${esc(ex)}" autocomplete="off">
     <label>${esc(T.what)}</label><input type="text" name="text" maxlength="40" autocomplete="off">
     <label>${esc(T.dayOf)}</label><input type="text" name="day" inputmode="numeric" maxlength="2" autocomplete="off" value="${+today().slice(8)}">`,
@@ -236,7 +239,8 @@ async function askMonthly(id) {
   if (!r || !r.value) return;
   const c = Math.abs(S.parseTyped(r.form.amt));
   S.addMonthly(a, r.form.dir === 'in' ? c : -c, +r.form.day, r.form.text.trim() || T.monthly, today());
-  bookDue();
+  S.bookMonthly(a, today());
+  save();
 }
 // Books the monthly lines that came due since the app was last opened.
 function bookDue() {
@@ -317,15 +321,16 @@ async function importFiles(files) {
       if (!id) { const r = await pickAccount(file.name, part.cur); if (!r) continue; ({ id, name } = r); }
       const isNew = !store.accounts[id], n = S.add(store, part, id, name || accLabel(id));
       save();
-      if ($('#lock').hidden) render(); // the page behind the next question shows the new account
-      if (isNew && !name) await askName(id, true);
+      render(); // the page behind the next question shows the new account
+      if (isNew && !name) await askName(id, /* isNew = */ true);
       if (!store.accounts[id].anchor) await askStart(id);
       msgs.push(T.added(store.accounts[id].name, n));
     }
   }
-  if ($('#lock').hidden) { view = { page: 'home' }; render(); }
+  view = { page: 'home' };
+  render();
   // the exports hold the whole history in plain text, open to anyone or any app with file access: remind after every import
-  if (msgs.length && $('#lock').hidden) await sheet(`<h3>${esc(msgs.join(' · '))}</h3><p>${esc(T.delCsv)}</p>`, [{ label: 'OK', value: 1, cls: 'main' }]);
+  if (msgs.length) await sheet(`<h3>${esc(msgs.join(' · '))}</h3><p>${esc(T.delCsv)}</p>`, [{ label: 'OK', value: 1, cls: 'main' }]);
 }
 $('#importbtn').addEventListener('click', () => $('#file').click());
 
@@ -357,9 +362,10 @@ $('#shot').addEventListener('change', async e => {
   try {
     const text = await readTicket(file);
     got = { cents: S.ticketTotal(text), amounts: S.ticketAmounts(text).slice(0, 6), shop: (text.split('\n').map(l => l.trim()).find(l => /\p{L}{3}/u.test(l)) || '').slice(0, 40) };
-  } catch (err) { /* unreadable photo: the user types the amount */ }
+  } catch (err) {
+    console.warn('ticket not read:', err); // the sheet asks to type the amount; logcat tells a broken reader from a blurry photo
+  }
   $('#toast').hidden = true;
-  if (!$('#lock').hidden) return; // locked while reading
   await askLine(null, got);
   render();
 });
@@ -403,7 +409,7 @@ async function readTicket(file) {
       text = await read(c);
     }
     // No paper found (a close-up), or no total or card line on it: read the whole photo too, 2000 px on the long side.
-    if (!(S.ticketTotal(text, true) > 0)) text += '\n' + await read(draw(0, 0, W, H, Math.min(1, 2000 / Math.max(W, H))));
+    if (!(S.ticketTotal(text, /* sure = */ true) > 0)) text += '\n' + await read(draw(0, 0, W, H, Math.min(1, 2000 / Math.max(W, H))));
     return text;
   } finally { bmp.close(); }
 }

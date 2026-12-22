@@ -152,8 +152,11 @@ for (const [s, d] of [['18.12.26', '2026-12-18'], ['05 Jan 2026', '2026-01-05'],
 
 assert.equal(S.parseCents('1.234,56 EUR', true), 123456);
 assert.equal(S.parseCents('-1,234.56', false), -123456);
+assert.equal(S.parseCents('\u221212,50', true), -1250);
 for (const [s, c] of [['1234,56', 123456], ['1.234,56', 123456], ['1234.56', 123456], ['1234', 123400], ['1.234', 123400], ['-5', -500],
-  ['1,234.56', 123456], ['1,234', 123400], ['1 234,56', 123456], ['12,5', 1250], ['12.5', 1250]])
+  ['1,234.56', 123456], ['1,234', 123400], ['1 234,56', 123456], ['12,5', 1250], ['12.5', 1250],
+  // pasted from a bank app: a currency after the amount, a typographic minus
+  ['12,50 €', 1250], ['1.234,56 €', 123456], ['1,234.56 GBP', 123456], ['1.234 €', 123400], ['\u2212150,00', -15000], ['\u2013 1.234,56 €', -123456]])
   assert.equal(S.parseTyped(s), c, s);
 
 // Lines added by hand or from a ticket count from the moment they are added, even on the anchor's day; lines added before the start
@@ -216,8 +219,8 @@ for (const [text, c] of [
   ['21.12.2026 10:42\nno amount here', NaN],
 ]) assert.ok(Object.is(S.ticketTotal(text), c), `${text} -> ${S.ticketTotal(text)}`);
 // sure: only a total or card line counts; a subtotal or the largest amount is no answer (the app then reads the whole photo too)
-assert.equal(S.ticketTotal('Shop\nItem 2.50\nSubtotal 5.00\nVISA 5.00', true), 500);
-assert.ok(Number.isNaN(S.ticketTotal('Shop\nSUBTOTAAL 9,00\nBTW 6% 22,45 1,35', true)));
+assert.equal(S.ticketTotal('Shop\nItem 2.50\nSubtotal 5.00\nVISA 5.00', /* sure = */ true), 500);
+assert.ok(Number.isNaN(S.ticketTotal('Shop\nSUBTOTAAL 9,00\nBTW 6% 22,45 1,35', /* sure = */ true)));
 assert.deepEqual(S.ticketAmounts('Brood 2,49\nTOTAAL 23,80\nBancontact 23,80\nRemise -1,00\nBTW 6% 22,45 1,35'), [2380, 2245, 249, 135, 100]);
 
 // Where the receipt is: a bright, slanting sheet on a dark table, with a letter on it.

@@ -79,7 +79,9 @@ public class Main extends Activity {
         web = w;
         if (Build.VERSION.SDK_INT >= 33)
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::back);
-        take(getIntent());
+        // b != null: Android rebuilt this screen (dark mode, font size, back after the process was stopped) with the old intent,
+        // whose share was already offered
+        if (b == null) take(getIntent());
     }
 
     @Override
