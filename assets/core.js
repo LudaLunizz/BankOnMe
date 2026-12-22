@@ -85,15 +85,16 @@ function parseDate(s, mdy) {
 }
 
 // "1.234,56 EUR" / "-12,50" (comma decimals) or "1,234.56" / "-12.50" (dot decimals) -> cents, NaN if not a number.
+// Bank apps often show a minus as − (U+2212) or – (U+2013): pasted, it must stay a minus.
 function parseCents(s, comma) {
-  let t = s.replace(/[^\d.,+-]/g, '');
+  let t = s.replace(/[\u2212\u2013]/g, '-').replace(/[^\d.,+-]/g, '');
   t = comma ? t.replace(/\./g, '').replace(',', '.') : t.replace(/,/g, '');
   if (!/^[+-]?\d+(\.\d+)?$/.test(t)) return NaN;
   return Math.round(Number(t) * 100);
 }
-// What a person types: "1234,56", "1.234,56", "1234.56", "1,234.56" or "1 234,56". The last separator is the decimal one
-// when 1-2 digits follow it; otherwise it groups thousands ("1.234", "1,234").
-const parseTyped = s => parseCents(s, ((s.match(/[.,]/g) || []).pop() === ',') === /[.,]\d{1,2}\s*$/.test(s));
+// What a person types or pastes: "1234,56", "1.234,56", "1234.56", "1,234.56", "1 234,56" or "1.234,56 €". The last separator is the
+// decimal one when 1-2 digits follow it; otherwise it groups thousands ("1.234", "1,234").
+const parseTyped = s => parseCents(s, ((s.match(/[.,]/g) || []).pop() === ',') === /[.,]\d{1,2}\D*$/.test(s));
 
 // Finds the header row and the column of each role. Returns null if this delimiter gives no header.
 function findHeader(rows) {
@@ -313,5 +314,5 @@ function total(store) {
   return asOf.length ? { sums, asOf: asOf.sort()[0], missing: accs.length - asOf.length } : null;
 }
 
-const Saldo = { decode, parse, add, setStart, addLine, addMonthly, bookMonthly, ticketTotal, ticketAmounts, paperBox, estimate, total, empty, label, currency, idFor, parseCents, parseTyped, parseDate };
+const Saldo = { decode, parse, add, setStart, addLine, addMonthly, bookMonthly, ticketTotal, ticketAmounts, paperBox, estimate, total, empty, currency, idFor, parseCents, parseTyped, parseDate };
 if (typeof module !== 'undefined') module.exports = Saldo;
