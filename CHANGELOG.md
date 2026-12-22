@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.9 (2026-12-22)
+
+Fixes from a review of the app (#31):
+
+- **Every month**: a line not due yet stayed only in memory until something else was saved, and was lost if Android stopped the app first. It is saved at once.
+- Leaving the app during an import (Home, a call) showed the next question (account name, start balance) on top of the lock screen, where it could be answered without the code. While the app is locked no question opens and the page is not drawn; the import finishes with the default names.
+- Typed or pasted amounts with the currency after them ("12,50 €" was read as 1,250.00, "1.234,56 €" as 1.23) or with a − or – sign (the minus was dropped) are read right. CSV amounts with a − sign too.
+- A CSV shared to the app was offered again after Android rebuilt the screen (dark mode, font size).
+- A Ticket photo that cannot be read leaves a line in the phone's log.
+
 ## 0.3.8 (2026-12-21)
 
 - Every month: the sheet that stops a monthly line has a **Stop** button (it said Delete) in all five languages. The Spanish question "¿Dejar esta línea mensual?" could read as "keep this line?"; it is now "¿Detener esta línea mensual?".

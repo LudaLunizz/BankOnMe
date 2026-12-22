@@ -4,11 +4,16 @@ Android app that shows an estimated balance of all your bank accounts without lo
 
 The app opens with the code **1111**. That is on purpose: it is a decoy anyone may see or film. The app holds no bank login, only the estimate you imported. You can change the code in the settings (the sliders icon at the top). Never use a real bank code there.
 
-## What's new in 0.3.8
+## What's new in 0.3.9
 
-- Stopping an **Every month** line: the button now says **Stop** instead of Delete, in all five languages, and the Spanish question reads "¿Detener esta línea mensual?".
+Fixes from a review of the whole app:
 
-0.3.7 added **Every month**: rent, bills and salary booked by themselves on a set day of the month, replaced by the real bank line when a newer CSV reaches that day. 0.3.6 taught **Ticket** to read a whole receipt; 0.3.5 added **Amount +/−** and the **Ticket** button (the total read on the phone with Tesseract OCR, no internet). Still no permissions.
+- An **Every month** line that was not due yet could be lost when Android closed the app. It is saved at once now.
+- Leaving the app in the middle of an import showed the next question on top of the lock screen. Now nothing opens until you unlock, and the import finishes with the default names.
+- Amounts pasted from a bank app read right: "12,50 €" was read as 1,250.00, "1.234,56 €" as 1.23, and a "−" minus sign was dropped.
+- A file shared to BankOnMe was offered a second time after switching dark mode.
+
+0.3.8 put a **Stop** button on the sheet that stops an Every month line. 0.3.7 added **Every month**: rent, bills and salary booked by themselves on a set day of the month, replaced by the real bank line when a newer CSV reaches that day. 0.3.6 taught **Ticket** to read a whole receipt; 0.3.5 added **Amount +/−** and the **Ticket** button (the total read on the phone with Tesseract OCR, no internet). Still no permissions.
 
 Older releases: see [CHANGELOG.md](CHANGELOG.md).
 
@@ -30,10 +35,10 @@ Older releases: see [CHANGELOG.md](CHANGELOG.md).
 
 ## Install
 
-1. On your phone, download `BankOnMe-0.3.6.apk` from the [latest release](https://github.com/LudaLunizz/BankOnMe/releases/latest) and open it. Android asks you to allow installs from your browser or file manager.
+1. On your phone, download `BankOnMe-0.3.9.apk` from the [latest release](https://github.com/LudaLunizz/BankOnMe/releases/latest) and open it. Android asks you to allow installs from your browser or file manager.
 2. Optional check: compare the file with `SHA256SUMS` in the release. The APK is signed with a certificate whose SHA-256 is
    `11496498ba8d6c8370ce2fff4df03e0a743a15ae6b86f3cf91faff43325e7057`
-   (`apksigner verify --print-certs BankOnMe-0.3.6.apk`).
+   (`apksigner verify --print-certs BankOnMe-0.3.9.apk`).
 
 ## Use
 
