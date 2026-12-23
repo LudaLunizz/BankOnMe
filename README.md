@@ -4,6 +4,8 @@ Android app that shows an estimated balance of all your bank accounts without lo
 
 The app opens with the code **1111**. That is on purpose: it is a decoy anyone may see or film. The app holds no bank login, only the estimate you imported. You can change the code in the settings (the sliders icon at the top). Never use a real bank code there.
 
+<p align="center"><img src="docs/demo.gif" width="300" alt="BankOnMe: the code screen, the estimated balance, an account, Every month, a ticket scan and the English screen with pounds (made-up test data)"></p>
+
 ## What's new in 0.3.9
 
 Fixes from a review of the whole app:
