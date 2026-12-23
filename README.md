@@ -80,3 +80,5 @@ Copyright © 2026 LudaLunizz.
 BankOnMe is licensed under the GNU General Public License v3.0 only (GPL-3.0-only, see [LICENSE](LICENSE)). It comes with no warranty. The balance it shows is an estimate, not your bank's figure.
 
 The receipt reader in the app is Tesseract OCR (Apache-2.0) with its English model; see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+Contact: hello@ludalunizz.com.
