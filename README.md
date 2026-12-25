@@ -6,22 +6,22 @@ The app opens with the code **1111**. That is on purpose: it is a decoy anyone m
 
 <p align="center"><img src="docs/demo.gif" width="300" alt="BankOnMe: the code screen, the estimated balance, an account, Every month, a ticket scan and the English screen with pounds (made-up test data)"></p>
 
-## What's new in 0.3.9
+## What's new in 0.3.10
 
-Fixes from a review of the whole app:
+Fixes from a second review of the code:
 
-- An **Every month** line that was not due yet could be lost when Android closed the app. It is saved at once now.
-- Leaving the app in the middle of an import showed the next question on top of the lock screen. Now nothing opens until you unlock, and the import finishes with the default names.
-- Amounts pasted from a bank app read right: "12,50 €" was read as 1,250.00, "1.234,56 €" as 1.23, and a "−" minus sign was dropped.
-- A file shared to BankOnMe was offered a second time after switching dark mode.
+- A **Ticket** or **Amount +/−** line no longer counts twice once a CSV without a balance column books the same payment: the bank's line replaces yours when it has the same amount, booked within a week of your line's date.
+- Typing the code and leaving the app straight away could still open it behind your back. It stays locked now.
+- Android 12 and older: the recent-apps view shows a blank card instead of the balance.
+- Bank files: an impossible date like 31 February is refused, an amount with the minus after it ("12,50-") is read as minus, and UTF-16 files (Excel's "Unicode text") can be read.
 
-0.3.8 put a **Stop** button on the sheet that stops an Every month line. 0.3.7 added **Every month**: rent, bills and salary booked by themselves on a set day of the month, replaced by the real bank line when a newer CSV reaches that day. 0.3.6 taught **Ticket** to read a whole receipt; 0.3.5 added **Amount +/−** and the **Ticket** button (the total read on the phone with Tesseract OCR, no internet). Still no permissions.
+0.3.9 fixed a lost Every month line, a question over the lock screen, pasted amounts and a share offered twice. 0.3.8 put a **Stop** button on the sheet that stops an Every month line. 0.3.7 added **Every month**: rent, bills and salary booked by themselves on a set day of the month, replaced by the real bank line when a newer CSV reaches that day. 0.3.6 taught **Ticket** to read a whole receipt; 0.3.5 added **Amount +/−** and the **Ticket** button (the total read on the phone with Tesseract OCR, no internet). Still no permissions.
 
 Older releases: see [CHANGELOG.md](CHANGELOG.md).
 
 ## What it does
 
-- Reads exports by their column names (Dutch, French, English, German, Spanish). It tries `;`, `,` and tab as separators, and UTF-8 or Windows-1252 text. Checked against made-up files in each bank's header layout:
+- Reads exports by their column names (Dutch, French, English, German, Spanish). It tries `;`, `,` and tab as separators, and UTF-8, UTF-16 or Windows-1252 text. Checked against made-up files in each bank's header layout:
   - Belgium: KBC, Belfius, BNP Paribas Fortis, ING, Argenta, Crelan. Netherlands: ING.
   - Germany: Sparkasse, DKB, ING, N26, Commerzbank, Deutsche Bank / Postbank, Volksbank / Raiffeisenbank. Austria: Erste Bank / Sparkasse (George).
   - France: Société Générale, La Banque Postale, BoursoBank, Crédit Mutuel, BNP Paribas. Spain: imagin.
@@ -33,14 +33,14 @@ Older releases: see [CHANGELOG.md](CHANGELOG.md).
 - Balance: taken from the file's balance column (Crelan, KBC, Revolut), or from a start balance you enter once (Argenta, Belfius, BNP, ING). Every line booked after it is added. Overlapping exports are merged. Refused, reverted and pending lines are skipped.
 - In Dutch, English, French, German and Spanish. It follows the phone's language; pick another under settings, **Language**.
 - A 4-digit code you can change in the settings (current code first, then the new code twice). If you forget it, the only way back in is to clear the app's data in Android's settings, which also deletes the imported data.
-- No permissions: no internet, no camera, no backup, no phone-to-phone transfer. Your data stays in the app on the phone. Ticket photos are taken by the phone's own camera app, read on the phone and deleted. The app locks as soon as it leaves the screen, and Android's recent-apps view gets no screenshot of it (Android 13+).
+- No permissions: no internet, no camera, no backup, no phone-to-phone transfer. Your data stays in the app on the phone. Ticket photos are taken by the phone's own camera app, read on the phone and deleted. The app locks as soon as it leaves the screen, and Android's recent-apps view gets no screenshot of it.
 
 ## Install
 
-1. On your phone, download `BankOnMe-0.3.9.apk` from the [latest release](https://github.com/LudaLunizz/BankOnMe/releases/latest) and open it. Android asks you to allow installs from your browser or file manager.
+1. On your phone, download `BankOnMe-0.3.10.apk` from the [latest release](https://github.com/LudaLunizz/BankOnMe/releases/latest) and open it. Android asks you to allow installs from your browser or file manager.
 2. Optional check: compare the file with `SHA256SUMS` in the release. The APK is signed with a certificate whose SHA-256 is
    `11496498ba8d6c8370ce2fff4df03e0a743a15ae6b86f3cf91faff43325e7057`
-   (`apksigner verify --print-certs BankOnMe-0.3.9.apk`).
+   (`apksigner verify --print-certs BankOnMe-0.3.10.apk`).
 
 ## Use
 
@@ -51,7 +51,7 @@ Older releases: see [CHANGELOG.md](CHANGELOG.md).
 
 No CSV? Tap **By hand** instead, name the account and type the balance from your bank app; update it with **Start balance** when it changes.
 
-Between imports, keep the balance close: tap **Ticket** after you pay and photograph the receipt, or open the account and tap **Amount +/−**. A line you add counts on top of the balance you set before it; once a newer CSV or start balance comes in, that balance already holds the payment, so the line stops counting.
+Between imports, keep the balance close: tap **Ticket** after you pay and photograph the receipt, or open the account and tap **Amount +/−**. A line you add counts on top of the balance you set before it; once a newer CSV or start balance comes in, that balance already holds the payment, so the line stops counting. A CSV without a balance column that books the same amount within a week replaces your line.
 
 Rent, bills, salary: open the account, tap **Every month** and give the amount and the day of the month. BankOnMe books it by itself on that day each month (day 29 to 31 falls on the last day of a shorter month). A newer CSV that reaches that day replaces it with the real line from the bank. Tap the line under **Every month** to stop it.
 

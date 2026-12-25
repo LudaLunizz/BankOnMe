@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.10 (2026-12-25)
+
+Fixes from a second code review:
+
+- A line added by hand or from a Ticket counted twice when a CSV without a balance column (Argenta, Belfius, BNP, ING) later held the same payment. On import, a hand line is removed when the file adds a line with the same amount dated on or up to 7 days after it. Each file line replaces one hand line.
+- Typing the right code and leaving the app within about 0.1 s still unlocked it after the lock had run. The unlock now checks the code is still there.
+- Android 12 and older: the recent-apps thumbnail could show the balance (the API that hides it is Android 13+). The window is marked secure while the app is in the background, and cleared when it comes back, so screenshots inside the app still work.
+- CSV dates that do not exist (31 February, month 0) are refused instead of stored.
+- Amounts with a trailing minus ("12,50-") are read as negative instead of refusing the file.
+- UTF-16 files with a byte order mark are read.
+
 ## 0.3.9 (2026-12-22)
 
 Fixes from a review of the app (#31):
