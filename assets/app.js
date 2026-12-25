@@ -54,7 +54,8 @@ $('#pad').addEventListener('click', e => {
   entry = b.dataset.k === 'del' ? entry.slice(0, -1) : entry + b.textContent;
   dots();
   if (entry.length < 4) return;
-  if (entry === pin()) return setTimeout(() => { $('#lock').hidden = true; entry = ''; dots(); view = { page: 'home' }; bookDue(); render(); takeShared(); }, 120);
+  // entry is cleared if lock() ran meanwhile (the app left the screen): then it stays locked
+  if (entry === pin()) return setTimeout(() => { if (entry !== pin()) return; $('#lock').hidden = true; entry = ''; dots(); view = { page: 'home' }; bookDue(); render(); takeShared(); }, 120);
   const d = $('#dots');
   d.classList.remove('shake'); void d.offsetWidth; d.classList.add('shake');
   $('#pinmsg').textContent = T.wrong;

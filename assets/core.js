@@ -48,8 +48,9 @@ const fail = (code, args, msg) => Object.assign(new Error(msg), { code, args });
 const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’‘`]/g, "'").replace(/\s+/g, ' ').trim().toLowerCase()
   .replace(/\s*:$/, '').replace(/\s*\((eur|euros|gbp|usd|chf|€|£|\$)\)$/, '');
 
-// Bank files are UTF-8 or Windows-1252; a bad UTF-8 decode leaves U+FFFD behind.
+// Bank files are UTF-8 or Windows-1252 (a bad UTF-8 decode leaves U+FFFD behind); Excel's "Unicode text" is UTF-16 with a BOM.
 function decode(bytes) {
+  if ((bytes[0] === 0xFF && bytes[1] === 0xFE) || (bytes[0] === 0xFE && bytes[1] === 0xFF)) return new TextDecoder(bytes[0] === 0xFF ? 'utf-16le' : 'utf-16be').decode(bytes);
   const t = new TextDecoder('utf-8').decode(bytes);
   return t.includes('\uFFFD') ? new TextDecoder('windows-1252').decode(bytes) : t;
 }
@@ -80,14 +81,14 @@ function parseDate(s, mdy) {
     [d, mo, y] = [m[1], String(MONTHS.indexOf(m[2].toLowerCase()) + 1), m[3]];
   else return null;
   if (y.length === 2) y = '20' + y;
-  if (+mo < 1 || +mo > 12 || +d < 1 || +d > 31) return null;
+  if (new Date(Date.UTC(+y, +mo - 1, +d)).getUTCDate() !== +d || +mo < 1 || +mo > 12) return null; // no 31 Feb, no month 13
   return `${y}-${mo.padStart(2, '0')}-${d.padStart(2, '0')}`;
 }
 
 // "1.234,56 EUR" / "-12,50" (comma decimals) or "1,234.56" / "-12.50" (dot decimals) -> cents, NaN if not a number.
 // Bank apps often show a minus as − (U+2212) or – (U+2013): pasted, it must stay a minus.
 function parseCents(s, comma) {
-  let t = s.replace(/[\u2212\u2013]/g, '-').replace(/[^\d.,+-]/g, '');
+  let t = s.replace(/[\u2212\u2013]/g, '-').replace(/[^\d.,+-]/g, '').replace(/^(.+)-$/, '-$1'); // "12,50-": some banks put the minus after
   t = comma ? t.replace(/\./g, '').replace(',', '.') : t.replace(/,/g, '');
   if (!/^[+-]?\d+(\.\d+)?$/.test(t)) return NaN;
   return Math.round(Number(t) * 100);
@@ -192,8 +193,16 @@ function add(store, part, id = part.account, name) {
   if (!id) throw new Error('This file names no account: choose the account');
   const acc = store.accounts[id] || (store.accounts[id] = { name: name || label(id), cur: part.cur, anchor: null, txs: {} });
   if (part.cur !== currency(acc)) throw new Error(`This file is in ${part.cur}, the account in ${currency(acc)}`);
-  let added = 0;
-  for (const t of part.txs) if (!acc.txs[t.key]) { acc.txs[t.key] = { date: t.date, cents: t.cents, text: t.text }; added++; }
+  const fresh = [];
+  for (const t of part.txs) if (!acc.txs[t.key]) { acc.txs[t.key] = { date: t.date, cents: t.cents, text: t.text }; fresh.push(t); }
+  const added = fresh.length;
+  // A line typed by hand (a ticket) that the bank now books, same amount within a week after its date, goes: else a file without a
+  // balance column counts it twice. shortcut: matched by amount only; an equal amount booked that week stands in for it.
+  for (const [k, t] of Object.entries(acc.txs)) {
+    if (!t.at) continue;
+    const i = fresh.findIndex(x => x.cents === t.cents && x.date >= t.date && Date.parse(x.date) - Date.parse(t.date) <= 7 * 864e5);
+    if (i >= 0) { delete acc.txs[k]; fresh.splice(i, 1); }
+  }
   const a = part.anchor, s = acc.anchor;
   // A later export of the same day holds more lines; an older re-import or the same file again must not roll the balance back
   // (nor drop the lines typed since: see addLine).
