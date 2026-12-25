@@ -148,7 +148,10 @@ assert.equal(S.currency({}), 'EUR'); // an account saved before currencies exist
 assert.deepEqual(one('Booking date;Amount\n12/18/2026;-1,00\n12/01/2026;2,00\n').txs.map(t => t.date), ['2026-12-18', '2026-12-01']);
 assert.deepEqual(one('Booking date;Amount\n01/12/2026;-1,00\n').txs.map(t => t.date), ['2026-12-01']);
 for (const [s, d] of [['18.12.26', '2026-12-18'], ['05 Jan 2026', '2026-01-05'], ['5 Sept 2026', '2026-09-05'], ['18-Dec-26', '2026-12-18'],
-  ['31 Abc 2026', null], ['Kontostand', null]]) assert.equal(S.parseDate(s), d, s);
+  ['31 Abc 2026', null], ['Kontostand', null], ['31/02/2026', null], ['00/12/2026', null], ['2026-13-01', null], ['29.02.2028', '2028-02-29']])
+  assert.equal(S.parseDate(s), d, s);
+assert.equal(S.parseCents('12,50-', true), -1250); // minus after the amount
+assert.equal(S.parse(S.decode(new Uint8Array(Buffer.from('\ufeffDatum;Bedrag\n21/12/2026;-5,00\n', 'utf16le')))).parts[0].txs[0].cents, -500); // UTF-16
 
 assert.equal(S.parseCents('1.234,56 EUR', true), 123456);
 assert.equal(S.parseCents('-1,234.56', false), -123456);
@@ -180,6 +183,16 @@ S.add(st, one(crelan));
 assert.equal(S.estimate(cre).cents, 47815 - 700);
 S.add(st, one(crelan.replace('18/12/2026;-21.85;478.15', '19/12/2026;-10.00;468.15;EUR;Bakker;;Kaartbetaling;;BE91 1030 1234 5676\n18/12/2026;-21.85;478.15')));
 assert.equal(S.estimate(cre).cents, 46815);
+// A file without a balance column that books a typed ticket: the ticket goes, it counts once; another amount stays.
+{
+  const acc = st.accounts.h1;
+  S.addLine(acc, -2000, '2026-12-22', 'Ticket shop');
+  S.addLine(acc, -300, '2026-12-22', 'Ticket bakker');
+  const before = S.estimate(acc).cents;
+  assert.equal(S.add(st, one('Datum;Bedrag;Omschrijving\n23/12/2026;-20,00;Shop\n'), 'h1'), 1);
+  assert.equal(S.estimate(acc).cents, before);
+  assert.deepEqual(Object.values(acc.txs).filter(t => t.at).map(t => t.text), ['Before', 'Bakker', 'Back-dated', 'Ticket bakker']);
+}
 
 // Monthly bills and income: booked on their day (the 31st on the last day of a shorter month), each day once, counted after the
 // anchor; a bank file that reaches that day replaces the monthly copy, so nothing counts twice.

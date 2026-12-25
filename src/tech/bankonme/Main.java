@@ -17,6 +17,7 @@ import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.view.WindowManager;
 import android.window.OnBackInvokedDispatcher;
 import android.widget.FrameLayout;
 import java.io.ByteArrayOutputStream;
@@ -160,10 +161,18 @@ public class Main extends Activity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        if (Build.VERSION.SDK_INT < 33) getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+    }
+
+    @Override
     protected void onPause() {
         super.onPause();
         if (pick != null) return; // the picker or camera is open on top of us
         web.evaluateJavascript("lock()", null); // back to the PIN whenever the app leaves the screen
+        // Android 12 and older: the recents thumbnail is taken before the page shows the lock, so blank it (screenshots in the app still work)
+        if (Build.VERSION.SDK_INT < 33) getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         Shot.file(this).delete(); // and no ticket photo left behind
     }
 
